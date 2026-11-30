@@ -1,3 +1,26 @@
+KINE web: účet z Kine Clipperu - "Vytvořit účet" v appce otevře registraci a po ní se appka
+připojí sama; v appce i na webu přezdívka, nikdy e-mail
+(dodávka kine-0149-2026-11-30)
+==========================================================================================
+
+POSTUP
+1. Rozbal kine-web-0149.zip a obsah přetáhni do GitHubu (Kine). Je to 5 souborů - počkej,
+   až GitHub ukáže všech 5, pak Commit.
+2. Žádná migrace, žádná nová proměnná ve Vercelu.
+3. Patří k Kine Clipperu / Kine do PC 0.16.0 (tlačítko "Vytvořit účet" v Účtu) - vydej i ten.
+
+CO JE NOVÉ
+- Stránka /connect (připojení appky): nepřihlášený člověk tam má vedle "Přihlásit se" i
+  "Vytvořit účet". Appka ji otevírá s ?signup=1 - pak je registrace hlavní tlačítko.
+- Registrace a přihlášení si pamatují, odkud člověk přišel (?next=): po registraci se vrátí
+  rovnou na /connect a appka se připojí sama (průvodce vítáním se ukáže při příštím
+  přihlášení na webu). Odkaz "Už máš účet? Přihlas se" i opačně ?next= nese dál.
+- Náhradní jméno pro appku, když profil ještě nemá přezdívku: user_xxxxxxxx z id účtu,
+  nikdy kus e-mailu (stejně jako zbytek webu).
+- Soubory: app/connect/page.tsx, app/login/page.tsx, app/signup/page.tsx.
+
+==========================================================================================
+
 KINE web: odkaz na nahrávání u Cloudflare platí skoro 6 hodin (dřív 30 minut) -
 oprava chyby "HEAD 400" při nahrávání klipů z Kine Clipperu
 (dodávka kine-0148-2026-11-17)

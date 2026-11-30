@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { useLanguage } from '@/lib/i18n';
+import { generatedUsername } from '@/lib/ensureProfile';
 
 /**
  * Připojení počítače k účtu - sem appka Kine do PC pošle prohlížeč.
@@ -31,6 +32,10 @@ function ConnectInner() {
   const [deepLink, setDeepLink] = useState<string | null>(null);
 
   const nextUrl = useMemo(() => `/login?next=${encodeURIComponent(mobile ? `/connect?app=mobile&state=${state}` : `/connect?port=${port}&state=${state}`)}`, [port, state, mobile]);
+  // Kdo ještě nemá účet (stáhl si Kine Clipper a v appce dal "Vytvořit účet" -> ?signup=1): registrace
+  // a po ní rovnou zpátky sem, ať se appka připojí bez dalšího hledání.
+  const signupUrl = useMemo(() => `/signup?next=${encodeURIComponent(mobile ? `/connect?app=mobile&state=${state}` : `/connect?port=${port}&state=${state}`)}`, [port, state, mobile]);
+  const wantsSignup = params.get('signup') === '1';
 
   useEffect(() => {
     supabase.auth.getSession().then(async ({ data }) => {
@@ -40,7 +45,8 @@ function ConnectInner() {
         return;
       }
       const { data: profile } = await supabase.from('profiles').select('username').eq('id', s.user.id).maybeSingle();
-      setSession({ token: s.access_token, username: profile?.username ?? s.user.email?.split('@')[0] ?? 'kine' });
+      // Nikdy kus e-mailu (jméno je veřejné) - bez profilu náhradní jméno z id (lib/ensureProfile.ts).
+      setSession({ token: s.access_token, username: profile?.username ?? generatedUsername(s.user.id) });
     });
   }, []);
 
@@ -109,9 +115,27 @@ function ConnectInner() {
         {session === null && (
           <>
             <p style={{ margin: 0, color: 'var(--text-dim)' }}>{t('connectLoginFirst')}</p>
-            <Link href={nextUrl} className="reaction-btn active" style={{ display: 'inline-flex', marginTop: 14, textDecoration: 'none' }}>
-              {t('login')}
-            </Link>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
+              {wantsSignup ? (
+                <>
+                  <Link href={signupUrl} className="reaction-btn active" style={{ display: 'inline-flex', textDecoration: 'none' }}>
+                    {t('signup')}
+                  </Link>
+                  <Link href={nextUrl} className="reaction-btn" style={{ display: 'inline-flex', textDecoration: 'none' }}>
+                    {t('login')}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link href={nextUrl} className="reaction-btn active" style={{ display: 'inline-flex', textDecoration: 'none' }}>
+                    {t('login')}
+                  </Link>
+                  <Link href={signupUrl} className="reaction-btn" style={{ display: 'inline-flex', textDecoration: 'none' }}>
+                    {t('signup')}
+                  </Link>
+                </>
+              )}
+            </div>
           </>
         )}
 

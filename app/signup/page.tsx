@@ -10,6 +10,7 @@ import AuthPitch from '@/components/AuthPitch';
 import Turnstile, { TURNSTILE_SITE_KEY, isCaptchaError, type TurnstileHandle } from '@/components/Turnstile';
 import { validateUsername } from '@/lib/username';
 import UiIcon from '@/components/UiIcon';
+import { safeInternalLink } from '@/lib/safeLink';
 
 /** "%" a "_" jsou v ILIKE zástupné znaky - jméno se porovnává doslova (bez ohledu na velikost písmen, jako v databázi). */
 function escapeLike(text: string): string {
@@ -31,6 +32,12 @@ export default function SignupPage() {
   const [nameFree, setNameFree] = useState<boolean | null>(null);
   /** Supabase chce potvrdit e-mail (Confirm email) - kam odešel odkaz. */
   const [confirmSentTo, setConfirmSentTo] = useState<string | null>(null);
+  /** Přihlášení převezme ?next= (připojení appky Kine do PC). */
+  const [loginHref, setLoginHref] = useState('/login');
+  useEffect(() => {
+    const next = safeInternalLink(new URLSearchParams(window.location.search).get('next'));
+    if (next) setLoginHref(`/login?next=${encodeURIComponent(next)}`);
+  }, []);
 
   // Volné jméno se ověří hned při psaní (s malou prodlevou), ne až po odeslání.
   useEffect(() => {
@@ -125,7 +132,10 @@ export default function SignupPage() {
       });
 
       setToast({ message: t('signupSuccess'), type: 'success' });
-      setTimeout(() => router.push('/welcome'), 900);
+      // ?next= (třeba /connect z appky Kine do PC): rovnou zpátky tam - průvodce vítáním
+      // se ukáže při příštím přihlášení na webu. Jinak průvodce hned.
+      const next = safeInternalLink(new URLSearchParams(window.location.search).get('next'));
+      setTimeout(() => router.push(next ?? '/welcome'), 900);
       return;
     }
 
@@ -215,7 +225,7 @@ export default function SignupPage() {
             {loading ? t('creatingAccount') : t('signUpButton')}
           </button>
           <p className="signup-login">
-            {t('haveAccount')} <Link href="/login">{t('loginLink')}</Link>
+            {t('haveAccount')} <Link href={loginHref}>{t('loginLink')}</Link>
           </p>
         </form>
         )}

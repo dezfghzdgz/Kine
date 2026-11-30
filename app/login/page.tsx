@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
@@ -15,6 +15,12 @@ import { safeInternalLink } from '@/lib/safeLink';
 const LOCK_DURATION_MINUTES = 15;
 
 export default function LoginPage() {
+  // Registrace převezme ?next= (třeba /connect z appky Kine do PC) - po založení účtu se vrátí tam.
+  const [signupHref, setSignupHref] = useState('/signup');
+  useEffect(() => {
+    const next = safeInternalLink(new URLSearchParams(window.location.search).get('next'));
+    if (next) setSignupHref(`/signup?next=${encodeURIComponent(next)}`);
+  }, []);
   const router = useRouter();
   const { t } = useLanguage();
   const [email, setEmail] = useState('');
@@ -200,7 +206,7 @@ export default function LoginPage() {
             {loading ? t('signingIn') : t('login')}
           </button>
           <p className="signup-login">
-            {t('noAccount')} <Link href="/signup">{t('signup')} →</Link>
+            {t('noAccount')} <Link href={signupHref}>{t('signup')} →</Link>
           </p>
         </form>
       </div>
