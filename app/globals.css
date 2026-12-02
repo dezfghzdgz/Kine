@@ -18444,3 +18444,89 @@ html {
 .sidebar-explore-rail { display: none; }
 .sidebar-explore-main { display: flex; align-items: center; gap: 12px; }
 .sidebar-chevron { font-size: 11px; transition: transform 0.15s ease; }
+
+/* ---------- Placená propagace a úvod (components/SegmentSkip.tsx, lib/videoSegments.ts) ----------
+   Štítek vlevo nahoře (každý divák vidí, že jde o placenou propagaci), tlačítko
+   Přeskočit vpravo dole nad ovládáním (Kine Plus u propagace, každý u úvodu),
+   po automatickém přeskočení hláška s Vrátit. Na posuvníku úseky barevně. */
+.player-promo-label {
+  position: absolute; top: 10px; left: 10px; z-index: 6; max-width: calc(100% - 20px);
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 10px; border-radius: 8px;
+  background: rgba(10, 10, 11, 0.78); color: #fff; font-size: 12px; font-weight: 600;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: content-fade-in var(--dur-2) var(--ease) both;
+}
+.player-promo-label .ui-icon { color: #f5b942; flex: none; }
+.player-promo-upsell {
+  margin-left: 2px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, 0.25);
+  color: var(--brand); font-weight: 700; text-decoration: none; white-space: nowrap;
+}
+.player-promo-upsell:hover { text-decoration: underline; }
+.player-skip-btn {
+  position: absolute; right: 14px; bottom: 74px; z-index: 6;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 16px; border-radius: 10px;
+  background: rgba(10, 10, 11, 0.82); color: #fff; font-size: 14px; font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  cursor: pointer; animation: content-fade-in var(--dur-2) var(--ease) both;
+}
+.player-skip-btn:hover, .player-skip-btn:focus-visible { background: #fff; color: #0a0a0b; border-color: #fff; }
+.player-skip-notice {
+  position: absolute; right: 14px; bottom: 74px; z-index: 6;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 7px 8px 7px 12px; border-radius: 10px;
+  background: rgba(10, 10, 11, 0.85); color: #fff; font-size: 13px; font-weight: 600;
+  animation: content-fade-in var(--dur-2) var(--ease) both;
+}
+.player-skip-notice .ui-icon { color: var(--brand); }
+.player-skip-notice button {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: 4px;
+  padding: 5px 10px; border-radius: 8px; border: none; cursor: pointer;
+  background: rgba(255, 255, 255, 0.14); color: #fff; font-size: 12px; font-weight: 700;
+}
+.player-skip-notice button:hover { background: rgba(255, 255, 255, 0.26); }
+.player-skip-notice button .ui-icon { color: #fff; }
+.player-track-segment { border-radius: 999px; z-index: 1; }
+.player-track-segment-sponsor { background: rgba(245, 185, 66, 0.92); }
+.player-track-segment-intro { background: rgba(130, 170, 255, 0.75); }
+.player-wrap-mini .player-promo-label, .player-wrap-mini .player-skip-btn, .player-wrap-mini .player-skip-notice { display: none; }
+@media (max-width: 640px) {
+  .player-skip-btn, .player-skip-notice { right: 8px; bottom: 60px; }
+  .player-skip-btn { padding: 8px 12px; font-size: 13px; }
+  .player-promo-label { top: 8px; left: 8px; font-size: 11px; }
+}
+.watch-promo-note {
+  display: flex; align-items: center; gap: 8px; margin-top: 10px;
+  font-size: 12px; background: var(--panel-raised); border: 1px solid var(--border);
+  padding: 8px 12px; border-radius: 8px; color: var(--text-dim);
+}
+.watch-promo-note .ui-icon { color: #f5b942; flex: none; }
+
+/* ---------- Úseky videa v Upravit / Nahrát (components/SegmentEditor.tsx) ---------- */
+.segment-editor { display: flex; flex-direction: column; gap: 8px; }
+.segment-row { display: grid; grid-template-columns: minmax(150px, 1.4fr) 1fr 1fr auto; gap: 8px; align-items: center; }
+.segment-row input, .segment-row select { width: 100%; min-width: 0; }
+.segment-row .segment-remove { padding: 8px; display: inline-flex; align-items: center; justify-content: center; background: var(--panel-raised); color: var(--text-dim); border: 1px solid var(--border); box-shadow: none; }
+.segment-row .segment-remove:hover { color: #ff6b6b; border-color: rgba(255, 107, 107, 0.5); }
+.segment-head { display: grid; grid-template-columns: minmax(150px, 1.4fr) 1fr 1fr auto; gap: 8px; font-size: 12px; color: var(--text-dim); padding: 0 2px; }
+.segment-head span:last-child { width: 34px; }
+.segment-problem { font-size: 12px; color: var(--danger, #ff6b6b); margin: 0; }
+@media (max-width: 560px) {
+  .segment-row, .segment-head { grid-template-columns: 1fr 1fr auto; }
+  .segment-row select { grid-column: 1 / -1; }
+  .segment-head span:first-child { display: none; }
+}
+
+/* ---------- Místo pro reklamu (components/AdSlot.tsx) - jen když jsou reklamy zapnuté ---------- */
+.ad-slot {
+  position: relative; margin-top: 12px; min-height: 90px; border-radius: 10px;
+  background: var(--panel-raised); border: 1px dashed var(--border);
+}
+.ad-slot-label {
+  position: absolute; top: 6px; left: 10px; font-size: 10px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--text-dim);
+}
+.studio-flag-extra { padding: 4px 10px 8px 36px; }
+@media (max-width: 560px) { .studio-flag-extra { padding-left: 10px; } }

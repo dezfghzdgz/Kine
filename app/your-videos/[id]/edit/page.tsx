@@ -15,6 +15,8 @@ import { CharCount, StudioCard, StudioChoices } from '@/components/StudioParts';
 import GameSelect from '@/components/GameSelect';
 import { GAMING_CATEGORY, gameFromHashtags } from '@/lib/games';
 import { authHeaders } from '@/lib/authHeaders';
+import SegmentEditor from '@/components/SegmentEditor';
+import { rowsToSegments, sanitizeSegments, segmentsToRows, type SegmentProblem, type SegmentRow } from '@/lib/videoSegments';
 
 // Na jednom videu se můžou podílet nejvýš 4 tvůrci - ten, kdo ho nahrál,
 // a k tomu tři spolutvůrci. Všichni čtyři se pak ukazují pod videem.
@@ -52,6 +54,13 @@ export default function EditVideoPage() {
   // Kapitoly ("0:00 Úvod" po řádcích) a titulky (formát SRT) - obojí jde upravit i po nahrání.
   const [chaptersText, setChaptersText] = useState('');
   const [captionsText, setCaptionsText] = useState('');
+  // Placená propagace (štítek pro diváky) a úseky od-do (Kine Plus je přeskočí, úvod přeskočí kdokoli) - lib/videoSegments.ts.
+  const [paidPromotion, setPaidPromotion] = useState(false);
+  const [segmentRows, setSegmentRows] = useState<SegmentRow[]>([]);
+  // Sloupec video_segments je až s migrací placena-propagace - bez ní se úseky neukládají.
+  const [segmentsSupported, setSegmentsSupported] = useState(false);
+  const [segmentProblem, setSegmentProblem] = useState<{ problem: SegmentProblem; row: number | null } | null>(null);
+  const [durationSeconds, setDurationSeconds] = useState<number | null>(null);
   const [videoLanguage, setVideoLanguage] = useState<string | null>(null);
   // Hra (lib/games.ts) - jen u videa v kategorii Hry; mění ji server (app/api/videos/game).
   const [videoCategory, setVideoCategory] = useState<string | null>(null);
@@ -243,6 +252,10 @@ export default function EditVideoPage() {
         .join('\n')
     );
     setCaptionsText(toSrt(sanitizeCaptions(video.captions)));
+    setPaidPromotion(video.has_paid_promotion === true);
+    setSegmentsSupported(Object.prototype.hasOwnProperty.call(video, 'video_segments'));
+    setDurationSeconds(typeof video.duration_seconds === 'number' ? video.duration_seconds : null);
+    setSegmentRows(segmentsToRows(sanitizeSegments(video.video_segments, video.duration_seconds)));
     setVideoLanguage(video.language ?? null);
     setVideoReady(video.status === 'ready');
     setVideoCategory(video.category ?? null);
@@ -338,6 +351,16 @@ export default function EditVideoPage() {
       setToast({ message: t('captionsImportFailed'), type: 'error' });
       return;
     }
+    // Úseky (placená propagace, úvod): chybný řádek = nic se neuloží a okno ukáže, který.
+    const segmentResult = rowsToSegments(segmentRows, durationSeconds);
+    if (segmentsSupported && segmentResult.problem) {
+      setSegmentProblem({ problem: segmentResult.problem, row: segmentResult.row });
+      setToast({ message: t('segmentSaveInvalid'), type: 'error' });
+      return;
+    }
+    setSegmentProblem(null);
+    // Úsek placené propagace = video ji obsahuje (štítek pro diváky se zapne sám).
+    const hasPaidPromotion = paidPromotion || segmentResult.segments.some((x) => x.kind === 'sponsor');
 
     setSaving(true);
 
@@ -382,6 +405,8 @@ export default function EditVideoPage() {
         visibility,
         chapters,
         captions,
+        has_paid_promotion: hasPaidPromotion,
+        ...(segmentsSupported ? { video_segments: segmentResult.segments } : {}),
       })
       .eq('id', videoId);
 
@@ -391,6 +416,8 @@ export default function EditVideoPage() {
       setToast({ message: t('saveFailedNote').replace('{message}', error.message), type: 'error' });
       return;
     }
+    setPaidPromotion(hasPaidPromotion);
+    if (segmentsSupported) setSegmentRows(segmentsToRows(segmentResult.segments));
 
     // Hra: hashtagy mění server (z prohlížeče je upravit nejde).
     if (videoCategory === GAMING_CATEGORY && game !== savedGame) {
@@ -539,6 +566,26 @@ export default function EditVideoPage() {
                 <UiIcon name="sparkle" size={14} />
                 {t('chaptersFromDescriptionButton')}
               </button>
+            )}
+          </StudioCard>
+
+          <StudioCard icon="megaphone" title={t('promoSectionTitle')} hint={t('promoSectionHint')}>
+            <label className="studio-flag">
+              <input type="checkbox" checked={paidPromotion} onChange={(e) => setPaidPromotion(e.target.checked)} />
+              <span>{t('paidPromoLabel')}</span>
+            </label>
+            {segmentsSupported ? (
+              <SegmentEditor
+                rows={segmentRows}
+                onChange={(rows) => {
+                  setSegmentRows(rows);
+                  setSegmentProblem(null);
+                }}
+                problem={segmentProblem?.problem ?? null}
+                problemRow={segmentProblem?.row ?? null}
+              />
+            ) : (
+              <p className="studio-note">{t('segmentsNeedUpdate')}</p>
             )}
           </StudioCard>
 

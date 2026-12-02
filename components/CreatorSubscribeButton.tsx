@@ -90,9 +90,10 @@ function CreatorSubscribeButtonInner({ creatorId }: { creatorId: string }) {
 
   return (
     <span style={{ display: 'inline-flex', flexDirection: 'column', gap: 4 }}>
-      <button onClick={handleSubscribe} disabled={loading} style={{ background: '#f5a623', color: '#0a0a0b' }}>
+      <button onClick={handleSubscribe} disabled={loading} style={{ background: '#f5a623', color: '#0a0a0b' }} title={t('channelMemberPerks')}>
         {loading ? t('processing') : `${t('joinChannelButton')} · ${price} €/${t('perMonth')}`}
       </button>
+      <span style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>{t('channelMemberPerks')}</span>
       {failed && (
         <span className="error-text" role="alert" style={{ fontSize: 12 }}>
           {failed}

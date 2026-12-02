@@ -209,7 +209,7 @@ function PlusPageInner() {
   const planName = (p: string) => (p === 'kine' ? t('plusTierKine') : p === 'clips' ? t('plusTierClips') : p === 'all' || p === 'plus' ? t('plusTierAll') : t('plusFreeTitle'));
 
   const tiers: { tier: PaidTier; title: string; sub: string; perks: string[]; featured: boolean }[] = [
-    { tier: 'kine', title: t('plusTierKine'), sub: t('plusTierKineSub'), perks: [t('plusTierKine1'), t('plusTierKine2'), t('plusTierKine3')], featured: false },
+    { tier: 'kine', title: t('plusTierKine'), sub: t('plusTierKineSub'), perks: [t('plusTierKine1'), t('plusTierKine2'), t('plusTierKinePromo'), t('plusTierKine3')], featured: false },
     { tier: 'all', title: t('plusTierAll'), sub: t('plusTierAllSub'), perks: [t('plusTierAll1'), t('plusTierAll2'), t('plusTierAll3')], featured: true },
     { tier: 'clips', title: t('plusTierClips'), sub: t('plusTierClipsSub'), perks: [t('plusTierClips1'), t('plusTierClips2'), t('plusTierClips3')], featured: false },
   ];
@@ -280,6 +280,7 @@ function PlusPageInner() {
       rows: [
         { label: t('plusCmpWatch'), cells: [true, true, true, true] },
         { label: t('plusCmpLive'), cells: [true, true, true, true] },
+        { label: t('plusCmpSkipPromo'), cells: [false, true, false, true] },
       ],
     },
     {

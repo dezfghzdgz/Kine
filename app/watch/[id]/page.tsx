@@ -17,6 +17,11 @@ import DownloadButton from '@/components/DownloadButton';
 import WatchHistoryTracker from '@/components/WatchHistoryTracker';
 import ChapterTimeline from '@/components/ChapterTimeline';
 import CaptionsOverlay from '@/components/CaptionsOverlay';
+import SegmentSkip from '@/components/SegmentSkip';
+import AdSlot from '@/components/AdSlot';
+import { sanitizeSegments, type VideoSegment } from '@/lib/videoSegments';
+import { useViewerPerks } from '@/lib/useViewerPerks';
+import { PAYMENTS_ENABLED } from '@/lib/payments';
 import ReportModal from '@/components/ReportModal';
 import VerifiedBadge from '@/components/VerifiedBadge';
 import PlusBadge from '@/components/PlusBadge';
@@ -137,6 +142,10 @@ function WatchPageInner() {
   const searchParams = useSearchParams();
   const videoId = params.id as string;
   const [video, setVideo] = useState<any>(null);
+  // Kine Plus (přeskakování placené propagace) a členství u tvůrce (bez reklam, až budou) - lib/useViewerPerks.ts.
+  const perks = useViewerPerks(video?.owner_id ?? null);
+  // Úseky od tvůrce (placená propagace, úvod) - stejné pole, dokud se video nezmění (přehrávač si pamatuje přeskočené).
+  const segmentsRef = useRef<{ key: string; value: VideoSegment[] }>({ key: '', value: [] });
   const [otherVideos, setOtherVideos] = useState<any[]>([]);
   // Po konci videa jen nezhlédnutá videa, příbuzná napřed (lib/upNext.ts).
   const [upNextPool, setUpNextPool] = useState<any[]>([]);
@@ -1890,6 +1899,11 @@ function WatchPageInner() {
   const videoGame = gameFromHashtags(video.hashtags, video.category);
   // Kapitoly zadané při nahrání, jinak z popisu ("0:00 Úvod" po řádcích) - lib/captions.ts.
   const chapters: { time: number; title: string }[] = effectiveChapters(video);
+  const segmentsKey = `${video.id}|${video.duration_seconds ?? ''}|${JSON.stringify(video.video_segments ?? null)}`;
+  if (segmentsRef.current.key !== segmentsKey) segmentsRef.current = { key: segmentsKey, value: sanitizeSegments(video.video_segments, video.duration_seconds) };
+  const segments = segmentsRef.current.value;
+  // Bez reklam: Kine Plus, člen kanálu, vlastní video, video pro děti (lib/ads.ts). null = ještě se načítá.
+  const adFree = perks.kinePlus === null || perks.member === null ? null : perks.kinePlus || perks.member || perks.userId === video.owner_id || video.made_for_kids === true;
   const frameId = video.playback_id ?? video.cloudflare_video_id;
   // Snímek videa v daném čase (Cloudflare) - náhled na posuvníku a u kapitol.
   const frameAt = (seconds: number) =>
@@ -2118,6 +2132,17 @@ function WatchPageInner() {
                         }}
                         onToggleStats={() => setStatsOpen((v) => !v)}
                         hideCenterToggle={needsPlayTap}
+                        segments={segments}
+                      />
+                    )}
+                    {playerReady && (segments.length > 0 || video.has_paid_promotion) && (
+                      <SegmentSkip
+                        segments={segments}
+                        player={playerRef.current}
+                        kinePlus={perks.kinePlus}
+                        paidPromotion={!!video.has_paid_promotion || segments.some((x) => x.kind === 'sponsor')}
+                        upsell={PAYMENTS_ENABLED}
+                        hidden={miniActive || (showUpNext && !!upNextQueue[0])}
                       />
                     )}
                     {playerReady && captions.length > 0 && captionsEnabled && (
@@ -2547,14 +2572,17 @@ function WatchPageInner() {
           />
         )}
 
-        {video.has_paid_promotion && (
-          <p style={{
-            fontSize: 12, background: 'var(--panel-raised)', border: '1px solid var(--border)',
-            padding: '8px 12px', borderRadius: 8, color: 'var(--text-dim)', marginTop: 10,
-          }}>
-            ⓘ {t('paidPromotionNote')}
+        {(video.has_paid_promotion || segments.some((x) => x.kind === 'sponsor')) && (
+          <p className="watch-promo-note">
+            <UiIcon name="megaphone" size={15} />
+            <span>
+              {t('paidPromotionNote')}
+              {perks.kinePlus && segments.some((x) => x.kind === 'sponsor') ? ` · ${t('promoPlusCanSkip')}` : ''}
+            </span>
           </p>
         )}
+
+        <AdSlot placement="watch-below" adFree={adFree} />
 
         {video.scheduled_at && premiereAt > clock && ownerView && (
           <p style={{

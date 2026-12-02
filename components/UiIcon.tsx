@@ -72,6 +72,8 @@ const PATHS = {
   headphones: '<path d="M3.5 17v-4.5a8.5 8.5 0 0 1 17 0V17"/><rect x="3" y="14" width="4.5" height="6.5" rx="1.5"/><rect x="16.5" y="14" width="4.5" height="6.5" rx="1.5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   arrowRight: '<path d="M5 12h14M13.5 6.5 19 12l-5.5 5.5"/>',
+  skip: '<path d="M5.5 6.5 13 12l-7.5 5.5z"/><path d="M17.5 6v12"/>',
+  megaphone: '<path d="M4 10.2v3.6h3.2l6.8 4V6.2l-6.8 4z"/><path d="M17.2 9.3a3.8 3.8 0 0 1 0 5.4"/><path d="M7.5 14l1 4.5"/>',
   dot: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>',
   home: '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5.5h4V20"/>',
   chart: '<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',

@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import FieldHint from '@/components/FieldHint';
+import SegmentEditor from '@/components/SegmentEditor';
+import { rowsToSegments, type SegmentProblem, type SegmentRow } from '@/lib/videoSegments';
 import { useLanguage, DATE_LOCALES } from '@/lib/i18n';
 import { CATEGORY_KEYS } from '@/lib/categories';
 import { GAMING_CATEGORY, gameBySlug, gameFromHashtags, gameFromText, isGameSlug, withGameTag } from '@/lib/games';
@@ -65,6 +67,9 @@ export default function UploadPage() {
   const [hashtagsInput, setHashtagsInput] = useState('');
   const [madeForKids, setMadeForKids] = useState(false);
   const [hasPaidPromotion, setHasPaidPromotion] = useState(false);
+  // Úseky (placená propagace od-do, úvod) - Kine Plus propagaci přeskočí, úvod kdokoli (lib/videoSegments.ts).
+  const [segmentRows, setSegmentRows] = useState<SegmentRow[]>([]);
+  const [segmentProblem, setSegmentProblem] = useState<{ problem: SegmentProblem; row: number | null } | null>(null);
   const [isAiGenerated, setIsAiGenerated] = useState(false);
   const [isArtistic, setIsArtistic] = useState(false);
   const [language, setLanguage] = useState('cs');
@@ -328,6 +333,13 @@ export default function UploadPage() {
     e.preventDefault();
     if (!file || upload.busy) return;
     setError(null);
+    const segmentResult = rowsToSegments(segmentRows, videoDuration);
+    if (segmentResult.problem) {
+      setSegmentProblem({ problem: segmentResult.problem, row: segmentResult.row });
+      setError(t('segmentSaveInvalid'));
+      return;
+    }
+    setSegmentProblem(null);
 
     const finalScheduledAt =
       scheduleMode === 'now' ? null : scheduledAt ? new Date(scheduledAt).toISOString() : null;
@@ -339,7 +351,8 @@ export default function UploadPage() {
       description,
       hashtags: hashtagsToSave(),
       madeForKids,
-      hasPaidPromotion,
+      hasPaidPromotion: hasPaidPromotion || segmentResult.segments.some((x) => x.kind === 'sponsor'),
+      segments: segmentResult.segments,
       isAiGenerated,
       isArtistic,
       language,
@@ -878,6 +891,19 @@ export default function UploadPage() {
                       <span>{t('paidPromoLabel')}</span>
                       <FieldHint text={t('paidPromoHint')} />
                     </label>
+                    {/* Kde přesně propagace je (od-do) a úvod - nepovinné, jde doplnit i později v Upravit. */}
+                    <div className="studio-flag-extra">
+                      {(hasPaidPromotion || segmentRows.length > 0) && <p className="studio-note" style={{ margin: '0 0 6px' }}>{t('promoSectionHint')}</p>}
+                      <SegmentEditor
+                        rows={segmentRows}
+                        onChange={(rows) => {
+                          setSegmentRows(rows);
+                          setSegmentProblem(null);
+                        }}
+                        problem={segmentProblem?.problem ?? null}
+                        problemRow={segmentProblem?.row ?? null}
+                      />
+                    </div>
                     <label className="studio-flag">
                       <input type="checkbox" checked={isAiGenerated} onChange={(e) => setIsAiGenerated(e.target.checked)} />
                       <span>{t('aiContentLabel')}</span>

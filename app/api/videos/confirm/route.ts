@@ -5,6 +5,7 @@ import { shouldBeProtected, syncVideoProtection } from '@/lib/streamProtection';
 import { sweepProcessing } from '@/lib/markVideoReady';
 import { runInBackground } from '@/lib/background';
 import { sanitizeCaptions, sanitizeChapters } from '@/lib/captions';
+import { sanitizeSegments } from '@/lib/videoSegments';
 import { isCloudflareUid } from '@/lib/cloudflareVideos';
 import { attachVideoToTicket, claimTicket, legacyUploadAllowed, limitsForProfile, uploadProfile, uploadUsage } from '@/lib/uploadTickets';
 import { outdatedAppResponse } from '@/lib/desktopGate';
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest) {
   if (!body || typeof body !== 'object') return NextResponse.json({ error: 'Neplatný požadavek.' }, { status: 400 });
   const {
     title, description, cloudflareVideoId, madeForKids, hasPaidPromotion, isAiGenerated, isArtistic,
-    language, category, visibility, isPremiere, scheduledAt, width, height, chapters, captions, hashtags,
+    language, category, visibility, isPremiere, scheduledAt, width, height, chapters, captions, hashtags, segments,
   } = body as Record<string, any>;
 
   if (typeof title !== 'string' || !title.trim() || !cloudflareVideoId) {
@@ -121,9 +122,20 @@ export async function POST(req: NextRequest) {
   // Umělecká nahota (automatická kontrola takové video neskryje, jen ho pošle
   // ke kontrole) - sloupec je až s migrací podpory-kontrola; bez ní se vynechá.
   if (isArtistic === true) row.artistic = true;
+  // Úseky (placená propagace, úvod) - sloupec je až s migrací placena-propagace; bez ní se vynechají.
+  const cleanSegments = sanitizeSegments(segments);
+  if (cleanSegments.length > 0) {
+    row.video_segments = cleanSegments;
+    if (cleanSegments.some((s) => s.kind === 'sponsor')) row.has_paid_promotion = true;
+  }
   let { data, error } = await supabaseServer.from('videos').insert(row).select().single();
-  if (error && row.artistic && /artistic/i.test(error.message ?? '')) {
-    delete row.artistic;
+  // Nepovinné sloupce z novějších migrací: když databáze sloupec nezná, uloží se video bez něj.
+  const OPTIONAL_COLUMNS = ['artistic', 'video_segments'];
+  for (let attempt = 0; error && attempt < OPTIONAL_COLUMNS.length; attempt++) {
+    const message = error.message ?? '';
+    const missing = OPTIONAL_COLUMNS.find((k) => k in row && message.includes(k));
+    if (!missing) break;
+    delete row[missing];
     ({ data, error } = await supabaseServer.from('videos').insert(row).select().single());
   }
 

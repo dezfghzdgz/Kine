@@ -1,3 +1,42 @@
+KINE web: placená propagace - tvůrce ji označí (od-do), Kine Plus ji přeskočí (tlačítkem
+nebo sama), "Přeskočit úvod" pro všechny; reklamy (až budou) neuvidí Kine Plus ani členové kanálu
+(dodávka kine-0150-2026-12-01)
+==========================================================================================
+
+POSTUP
+1. Rozbal kine-web-0150.zip a obsah přetáhni do GitHubu (Kine). Je to 30 souborů - počkej,
+   až GitHub ukáže všech 30, pak Commit.
+2. Supabase -> SQL Editor: spusť supabase-migration-placena-propagace.sql (přidá k videím
+   sloupec s úseky). Bez ní web funguje dál, jen úseky od-do nejdou uložit (v Upravit se
+   ukáže "půjde po aktualizaci"); zaškrtávátko "obsahuje placenou propagaci" jde i tak.
+3. Žádná nová proměnná ve Vercelu. NEXT_PUBLIC_ADS=1 zapne reklamy - NENASTAVUJ, dokud
+   nebude reklamní síť (zatím by se ukázalo jen prázdné místo s nápisem Reklama).
+
+CO JE NOVÉ
+- Upravit video (i Nahrát): karta "Placená propagace a úvod" - zaškrtávátko + úseky od-do
+  (čas jako 1:20), druh Placená propagace / Úvod, až 12 úseků. Chybný čas = okno ukáže
+  řádek a proč. Zaškrtávátko jde teď změnit i po nahrání (dřív jen při nahrání).
+- Přehrávač: na začátku videa s propagací štítek "Toto video obsahuje placenou propagaci"
+  (vidí každý), v úseku "Placená propagace · do 1:35". Na posuvníku úseky barevně (propagace
+  žlutě, úvod modře) a v bublině nad posuvníkem.
+- Kine Plus: tlačítko "Přeskočit placenou propagaci", nebo automatické přeskočení s hláškou
+  "Placená propagace přeskočena · Vrátit" (Vrátit pustí úsek a znovu ho už nepřeskočí).
+  Volba v Nastavení -> Přehrávání (platí pro zařízení). Bez Plus u štítku odkaz
+  "Přeskakuj s Kine Plus" (jen když běží placení). Na /plus nový řádek výhod.
+- "Přeskočit úvod" pro všechny diváky (jako Netflix), když tvůrce úvod označí.
+- Reklamy (připraveno, zatím vypnuté): pravidla v lib/ads.ts - bez reklam je Kine Plus,
+  člen kanálu (předplatné u tvůrce i u spolutvůrce videa), tvůrce na svých videích a videa
+  pro děti. Server rozhoduje přes /api/ads/eligibility?video=..., místo pro reklamu pod
+  videem (components/AdSlot.tsx) se bez NEXT_PUBLIC_ADS=1 nevykreslí. U tlačítka členství
+  v kanálu je napsáno "Bez reklam na videích kanálu · příspěvky jen pro členy".
+- Soubory: nové lib/videoSegments.ts, lib/ads.ts, lib/useViewerPerks.ts,
+  components/SegmentSkip.tsx, SegmentEditor.tsx, AdSlot.tsx, app/api/ads/eligibility/route.ts,
+  test tests/videoSegments.test.mjs, migrace supabase-migration-placena-propagace.sql;
+  upravené stránka videa, Upravit, Nahrát, potvrzení nahrání, posuvník přehrávače,
+  Nastavení -> Přehrávání, /plus, tlačítko členství, ikony, styly a překlady (8 jazyků).
+
+==========================================================================================
+
 KINE web: účet z Kine Clipperu - "Vytvořit účet" v appce otevře registraci a po ní se appka
 připojí sama; v appce i na webu přezdívka, nikdy e-mail
 (dodávka kine-0149-2026-11-30)

@@ -10,6 +10,7 @@ import { qualityLabel, type QualityLevel } from '@/lib/vodPlayerCore';
 import { pipActive, pipSupported, togglePictureInPicture, watchPictureInPicture } from '@/lib/pictureInPicture';
 import UiIcon, { type UiIconName } from './UiIcon';
 import { readCaptionSize, saveCaptionSize, type CaptionSize } from './CaptionsOverlay';
+import type { VideoSegment } from '@/lib/videoSegments';
 
 /**
  * Řádek nabídky ⋮ přehrávače: ikona, popisek, vpravo hodnota (a šipka, když se otevře
@@ -79,6 +80,7 @@ export default function ChapterTimeline({
   dataSaver,
   onToggleStats,
   hideCenterToggle = false,
+  segments = [],
 }: {
   chapters: Chapter[];
   duration: number;
@@ -118,6 +120,8 @@ export default function ChapterTimeline({
   onToggleStats?: () => void;
   /** Stránka ukazuje vlastní tlačítko „Přehrát“ (zákaz přehrání bez klepnutí) - velké tlačítko uprostřed schovat, ať nejsou dvě. */
   hideCenterToggle?: boolean;
+  /** Úseky od tvůrce (placená propagace, úvod) - barevně na posuvníku (lib/videoSegments.ts). */
+  segments?: VideoSegment[];
 }) {
   const [current, setCurrent] = useState(0);
   const [paused, setPaused] = useState(true);
@@ -363,7 +367,11 @@ export default function ChapterTimeline({
     const seconds = clampSeek(ratio * total, total);
     setHoverX(e.clientX - rect.left);
     setTrackWidth(rect.width);
-    setHoverTitle(segmentTitleAt(seconds));
+    // Placená propagace / úvod pod myší - do bublinky nad posuvníkem (před kapitolou).
+    const seg = segments.find((x) => seconds >= x.start && seconds < x.end);
+    const chapterTitle = segmentTitleAt(seconds);
+    const segTitle = seg ? (seg.kind === 'sponsor' ? t('promoSegmentShort') : t('introSegmentShort')) : null;
+    setHoverTitle(segTitle && chapterTitle ? `${segTitle} · ${chapterTitle}` : segTitle ?? chapterTitle);
     setHoverSeconds(seconds);
   }
 
@@ -584,14 +592,28 @@ export default function ChapterTimeline({
               position: 'absolute', top: '50%', left: `${progressPercent}%`, width: 12, height: 12,
               borderRadius: '50%', background: '#fff', transform: 'translate(-50%, -50%)', pointerEvents: 'none',
               boxShadow: '0 0 3px rgba(0,0,0,0.5)',
+              zIndex: 2,
             }}
           />
+          {segments.map((seg, i) => (
+            <div
+              key={`seg-${i}`}
+              className={`player-track-segment player-track-segment-${seg.kind}`}
+              style={{
+                position: 'absolute', top: 0, bottom: 0,
+                left: `${Math.min(100, (seg.start / total) * 100)}%`,
+                width: `${Math.max(0.4, Math.min(100, ((seg.end - seg.start) / total) * 100))}%`,
+                pointerEvents: 'none',
+              }}
+            />
+          ))}
           {sorted.map((ch, i) => (
             <div
               key={i}
               style={{
                 position: 'absolute', top: -4, left: `${(ch.time / total) * 100}%`,
                 width: 3, height: 14, background: 'rgba(10,10,11,0.9)', transform: 'translateX(-1.5px)',
+                zIndex: 1,
                 borderRadius: 2, pointerEvents: 'none',
               }}
             />

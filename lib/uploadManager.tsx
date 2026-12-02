@@ -55,6 +55,8 @@ export type UploadJob = {
   height: number | null;
   chapters: { time: number; title: string }[];
   captions: { time: number; text: string }[];
+  /** Úseky od tvůrce (placená propagace, úvod) - lib/videoSegments.ts; prázdné = žádné. */
+  segments?: { kind: 'sponsor' | 'intro'; start: number; end: number }[];
   playlistIds: string[];
   collaborators: { id: string; username: string }[];
   /** Text oznámení pro spolutvůrce - překlad zná stránka, ne tenhle soubor. */
@@ -340,6 +342,7 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
           cloudflareVideoId: urlData.videoId,
           madeForKids: job.madeForKids,
           hasPaidPromotion: job.hasPaidPromotion,
+          segments: job.segments ?? [],
           isAiGenerated: job.isAiGenerated,
           isArtistic: job.isArtistic ?? false,
           language: job.language,
