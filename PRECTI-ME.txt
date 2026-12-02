@@ -1,3 +1,32 @@
+KINE web: spolupráce z Kine Clipperu (video z víc úhlů s kamarádem, jako na YouTube),
+klip kamaráda z Kine jako další úhel, oprava: video se spolupracovníky zůstávalo soukromé
+(dodávka kine-0152-2026-12-02)
+==========================================================================================
+
+POSTUP
+1. Rozbal kine-web-0152.zip a obsah přetáhni do GitHubu (Kine). Je to 9 souborů - počkej,
+   až GitHub ukáže všech 9, pak Commit.
+2. Žádná migrace, žádná nová proměnná ve Vercelu.
+3. Patří k Kine Clipperu / Kine do PC 0.17.0 - vydej i ten.
+
+CO JE NOVÉ
+- /api/videos/collab-invite: appka po nahrání pozve spolutvůrce (nejvýš 3, jen vzájemný
+  odběr - stejná pravidla jako web, lib/collab.ts). Pozvaný dostane oznámení i push; video
+  je do odpovědí soukromé a pak dostane viditelnost, kterou tvůrce zvolil.
+- /api/videos/collab-candidates: seznam lidí, které jde pozvat (vzájemný odběr) - pro okno
+  nahrání v appce.
+- /api/videos/angle-source: video z Kine jako další úhel pro "Víc úhlů" v appce (jen když
+  ho uživatel smí vidět - rozhodne databáze jako u přehrávání). Stahuje se přes existující
+  enable-download, takže platí stejný denní limit stažení.
+- OPRAVA: při nahrání videa se spolupracovníky na webu se jako "viditelnost po přijetí"
+  ukládala "soukromé" - video tak zůstalo soukromé i po přijetí pozvánek. Teď se uloží ta,
+  kterou tvůrce zvolil.
+- Soubory: nové lib/collab.ts, app/api/videos/collab-invite/route.ts,
+  app/api/videos/collab-candidates/route.ts, app/api/videos/angle-source/route.ts,
+  test tests/collab.test.mjs; upravené lib/uploadManager.tsx a app/upload/page.tsx.
+
+==========================================================================================
+
 KINE web: oprava chyby "HEAD 400" při nahrávání (stejně velké kusy pro Cloudflare) a dotaz
 "došel soubor celý?" pro Kine Clipper / Kine do PC 0.16.1
 (dodávka kine-0151-2026-12-02)

@@ -59,6 +59,8 @@ export type UploadJob = {
   segments?: { kind: 'sponsor' | 'intro'; start: number; end: number }[];
   playlistIds: string[];
   collaborators: { id: string; username: string }[];
+  /** Viditelnost, kterou tvůrce zvolil - video je do přijetí pozvánek soukromé a pak dostane tuhle. */
+  collabVisibility?: string;
   /** Text oznámení pro spolutvůrce - překlad zná stránka, ne tenhle soubor. */
   collabInviteMessage: string;
 };
@@ -401,7 +403,9 @@ export function UploadProvider({ children }: { children: React.ReactNode }) {
       if (job.collaborators.length > 0) {
         await supabase
           .from('videos')
-          .update({ pending_collab_visibility: job.visibility })
+          // Dřív se sem zapsala viditelnost úlohy - a ta je u spolupráce vždy "private", takže
+          // video zůstalo soukromé i po přijetí pozvánek. Teď ta, kterou tvůrce opravdu zvolil.
+          .update({ pending_collab_visibility: job.collabVisibility ?? job.visibility })
           .eq('id', newVideoId);
 
         // Chyby při zvaní se dřív potichu ztratily - tvůrci to vypadalo,

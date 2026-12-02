@@ -358,6 +358,7 @@ export default function UploadPage() {
       language,
       category,
       visibility: selectedCollaborators.length > 0 ? 'private' : visibility,
+      collabVisibility: visibility,
       isPremiere: scheduleMode === 'premiere',
       scheduledAt: finalScheduledAt,
       width: videoWidth,
