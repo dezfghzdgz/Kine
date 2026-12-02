@@ -26,40 +26,39 @@
  */
 
 /**
- * 20 MiB: první kus (nad minimem 5 MiB, dělitelné 256 KiB). Další kusy se
- * přizpůsobí rychlosti připojení (nextChunkSize) - u rychlého jsou větší.
- */
-export const TUS_CHUNK_SIZE = 20 * 1024 * 1024;
-
-/**
- * Velikost kusu podle rychlosti: každý kus čeká na potvrzení od Cloudflare
- * (uložení), takže malé kusy na rychlém připojení zdržují - u dlouhých
- * videí (gigabajty) to bylo znát nejvíc. Cloudflare sám doporučuje kolem
- * 50 MB. Cíl: jeden kus ~8 s (průběh se pořád hýbe), mezi 8 a 64 MiB.
+ * Velikost kusu - JEDNA pro celé nahrávání. Cloudflare chce kusy stejně
+ * velké po celou dobu ("Chunk sizes must be consistent across the entire
+ * upload and divisible by 256 KiB"), jen poslední smí být menší. Dřív se
+ * velikost měnila podle rychlosti připojení (a po výpadku zmenšovala) -
+ * Cloudflare pak nahrávání na konci odmítl. Teď se vybere jednou podle
+ * velikosti souboru: kolem 1/24 souboru, 8-64 MiB (doporučení Cloudflare
+ * ~50 MB u velkých souborů), vždy dělitelná 256 KiB.
  */
 export const TUS_MIN_CHUNK = 8 * 1024 * 1024;
 export const TUS_MAX_CHUNK = 64 * 1024 * 1024;
-const TUS_TARGET_CHUNK_MS = 8000;
 const TUS_QUANTUM = 256 * 1024;
 
-/** Další velikost kusu podle toho, jak rychle odešel ten poslední (nejvýš dvojnásobek / polovina). */
-export function nextChunkSize(current: number, bytes: number, ms: number): number {
-  if (!(bytes > 0) || !(ms >= 0)) return current;
-  if (ms < 500) {
-    // Celý kus za míň než půl vteřiny = rychlé připojení: dvojnásobek (měření je
-    // na výpočet moc krátké). Malý poslední kus nebo test nic neříká.
-    if (bytes < current) return current;
-    return Math.min(TUS_MAX_CHUNK, Math.max(TUS_MIN_CHUNK, Math.floor((current * 2) / TUS_QUANTUM) * TUS_QUANTUM));
-  }
-  const ideal = (bytes / ms) * TUS_TARGET_CHUNK_MS;
-  const next = Math.min(current * 2, Math.max(current / 2, ideal));
-  const clamped = Math.min(TUS_MAX_CHUNK, Math.max(TUS_MIN_CHUNK, next));
-  return Math.floor(clamped / TUS_QUANTUM) * TUS_QUANTUM;
+/** Velikost kusu pro soubor dané velikosti (po celou dobu nahrávání stejná). */
+export function tusChunkSize(fileSize: number): number {
+  if (!(fileSize > 0)) return TUS_MIN_CHUNK;
+  const target = Math.ceil(fileSize / 24 / TUS_QUANTUM) * TUS_QUANTUM;
+  return Math.min(TUS_MAX_CHUNK, Math.max(TUS_MIN_CHUNK, target));
 }
 
-/** Po výpadku menší kus (nestabilní připojení) - nejméně TUS_MIN_CHUNK. */
-export function smallerChunk(current: number): number {
-  return Math.max(TUS_MIN_CHUNK, Math.floor(current / 2 / TUS_QUANTUM) * TUS_QUANTUM);
+/** Výchozí kus (malé soubory). */
+export const TUS_CHUNK_SIZE = TUS_MIN_CHUNK;
+
+/**
+ * Stav nahrání u Cloudflare (výsledek GET /stream/<uid>) pro /api/videos/upload-state:
+ * soubor došel celý ('uploaded' - fronta / zpracování / hotové), ještě ne ('pending'),
+ * nahrání neexistuje ('missing'), nebo ho Cloudflare odmítl ('error').
+ */
+export function uploadStateFrom(video: unknown): 'uploaded' | 'pending' | 'missing' | 'error' {
+  if (!video || typeof video !== 'object') return 'missing';
+  const state = String((video as { status?: { state?: unknown } }).status?.state ?? '');
+  if (state === 'pendingupload' || state === '') return 'pending';
+  if (state === 'error') return 'error';
+  return 'uploaded';
 }
 
 /**
@@ -196,7 +195,6 @@ export async function uploadResumable(options: TusOptions): Promise<void> {
     url,
     file,
     onProgress,
-    chunkSize = TUS_CHUNK_SIZE,
     maxRetries = 5,
     fetchImpl,
     sleep = pockej,
@@ -205,9 +203,9 @@ export async function uploadResumable(options: TusOptions): Promise<void> {
   const doFetch = fetchImpl ?? fetch;
   // V prohlížeči XMLHttpRequest (průběh i uvnitř kusu); v testu podstrčený fetch.
   const xhr = !fetchImpl && typeof XMLHttpRequest !== 'undefined';
-  const pevny = options.chunkSize !== undefined;
-  let velikostKusu = chunkSize;
   const celkem = file.size;
+  // Jedna velikost kusu na celé nahrávání (Cloudflare jinou nepřijme) - i po výpadku.
+  const velikostKusu = options.chunkSize ?? tusChunkSize(celkem);
   let offset = 0;
   let pokusy = 0;
   let hlaseno = 0;
@@ -225,7 +223,6 @@ export async function uploadResumable(options: TusOptions): Promise<void> {
   while (offset < celkem) {
     const konec = Math.min(offset + velikostKusu, celkem);
     const kus = file.slice(offset, konec);
-    const zacatek = Date.now();
 
     let odpoved: KusOdpoved | null = null;
     let chyba: unknown = null;
@@ -254,12 +251,9 @@ export async function uploadResumable(options: TusOptions): Promise<void> {
 
     if (odpoved && odpoved.ok) {
       pokusy = 0;
-      const odeslano = konec - offset;
-
       // Přednost má to, co hlásí druhá strana; když to prohlížeč nevidí,
       // pokračuje se podle vlastního počítadla.
       offset = odpoved.offset !== null && odpoved.offset > offset ? odpoved.offset : konec;
-      if (!pevny) velikostKusu = nextChunkSize(velikostKusu, odeslano, Date.now() - zacatek);
 
       hlas(offset);
       continue;
@@ -273,8 +267,6 @@ export async function uploadResumable(options: TusOptions): Promise<void> {
     }
 
     pokusy++;
-    // Nestabilní připojení: další pokusy menšími kusy (míň toho přijde nazmar).
-    if (!pevny) velikostKusu = smallerChunk(velikostKusu);
     if (pokusy > maxRetries) {
       throw new TusError(
         chyba instanceof Error

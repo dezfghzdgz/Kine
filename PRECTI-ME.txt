@@ -1,3 +1,28 @@
+KINE web: oprava chyby "HEAD 400" při nahrávání (stejně velké kusy pro Cloudflare) a dotaz
+"došel soubor celý?" pro Kine Clipper / Kine do PC 0.16.1
+(dodávka kine-0151-2026-12-02)
+==========================================================================================
+
+POSTUP
+1. Rozbal kine-web-0151.zip a obsah přetáhni do GitHubu (Kine). Je to 5 souborů - počkej,
+   až GitHub ukáže všech 5, pak Commit.
+2. Žádná migrace, žádná nová proměnná ve Vercelu.
+3. Patří k Kine Clipperu / Kine do PC 0.16.1 - vydej i ten (appka bez tohohle webu funguje,
+   jen se po ztracené odpovědi nahraje znovu od začátku jako dřív).
+
+CO JE NOVÉ
+- Nahrávání po kusech (tus, lib/tusUpload.ts): velikost kusu je pevná pro celé nahrání
+  (8-64 MiB podle velikosti souboru). Dřív se po výpadku sítě kus zmenšil - Cloudflare ale
+  chce všechny kusy stejně velké (jen poslední může být menší) a takové nahrávání odmítl;
+  pak hlásil "HEAD 400". Týká se nahrávání z webu i z appky.
+- Nové /api/videos/upload-state: appka se zeptá, jestli Cloudflare soubor má celý, když jí
+  na poslední kus nedošla odpověď (výpadek sítě). Jen pro vlastní nahrávání (lístek
+  z create-upload-url), max 30 dotazů za minutu. Odpověď uploaded / pending / missing / error.
+- Soubory: lib/tusUpload.ts, nové app/api/videos/upload-state/route.ts, test
+  tests/tusUpload.test.mjs.
+
+==========================================================================================
+
 KINE web: placená propagace - tvůrce ji označí (od-do), Kine Plus ji přeskočí (tlačítkem
 nebo sama), "Přeskočit úvod" pro všechny; reklamy (až budou) neuvidí Kine Plus ani členové kanálu
 (dodávka kine-0150-2026-12-01)

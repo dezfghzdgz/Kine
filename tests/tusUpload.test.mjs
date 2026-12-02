@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { prelozit } from './prelozit.mjs';
 
 const kam = prelozit('lib/tusUpload.ts');
-const { uploadResumable, TusError, TUS_CHUNK_SIZE, RESUMABLE_FROM_BYTES, base64Ascii, nextChunkSize, smallerChunk, TUS_MIN_CHUNK, TUS_MAX_CHUNK, uploadLinkExpiry, UPLOAD_LINK_HOURS } = await import(
+const { uploadResumable, TusError, TUS_CHUNK_SIZE, RESUMABLE_FROM_BYTES, base64Ascii, tusChunkSize, uploadStateFrom, TUS_MIN_CHUNK, TUS_MAX_CHUNK, uploadLinkExpiry, UPLOAD_LINK_HOURS } = await import(
   join(kam, 'tusUpload.js')
 );
 
@@ -131,13 +131,13 @@ await test('kusy jdou v pořadí a nic se nepřeskočí', async () => {
   assert.deepEqual(s.stav.prijatePorady, [0, TUS_CHUNK_SIZE, TUS_CHUNK_SIZE * 2]);
 });
 
-await test('rychlé připojení: kusy rostou, jdou v pořadí a dojde všechno', async () => {
+await test('rychlé připojení: kusy nerostou (Cloudflare chce stejně velké), jdou v pořadí a dojde všechno', async () => {
   const s = server();
   const velikost = TUS_CHUNK_SIZE * 3 + 777;
   await uploadResumable({ url: 'u', file: soubor(velikost), fetchImpl: s.doFetch, sleep: hnedTed });
   assert.equal(s.stav.offset, velikost, 'musí dojít úplně všechno');
-  // první kus výchozí, celý za chvilku -> další dvojnásobný (a víc už nezbývá)
-  assert.deepEqual(s.stav.prijatePorady, [0, TUS_CHUNK_SIZE, TUS_CHUNK_SIZE * 3]);
+  // Dřív se po rychlém kusu velikost zdvojnásobila - Cloudflare pak nahrávání odmítl ("HEAD 400").
+  assert.deepEqual(s.stav.prijatePorady, [0, TUS_CHUNK_SIZE, TUS_CHUNK_SIZE * 2, TUS_CHUNK_SIZE * 3]);
 });
 
 await test('výpadek uprostřed: pokračuje se, ne od začátku', async () => {
@@ -228,28 +228,40 @@ await test('velikost kusu splňuje podmínky Cloudflare', () => {
   assert.ok(TUS_CHUNK_SIZE <= 209715200, 'nejvýš 200 MiB');
 });
 
-await test('velikost kusu podle rychlosti: rychlé připojení větší kusy, vždy podle pravidel Cloudflare', () => {
+await test('velikost kusu: jedna na celé nahrávání, podle velikosti souboru (Cloudflare jinou nepřijme)', () => {
   const MiB = 1024 * 1024;
-  // 20 MiB za 2 s (≈ 84 Mb/s) -> dvojnásobek (víc najednou nejde)
-  assert.equal(nextChunkSize(20 * MiB, 20 * MiB, 2000), 40 * MiB);
-  // a pak strop 64 MiB
-  assert.equal(nextChunkSize(40 * MiB, 40 * MiB, 2000), TUS_MAX_CHUNK);
-  // pomalé připojení (20 MiB za 40 s) -> polovina, ale ne pod 8 MiB
-  assert.equal(nextChunkSize(20 * MiB, 20 * MiB, 40000), 10 * MiB);
-  assert.equal(nextChunkSize(10 * MiB, 10 * MiB, 60000), TUS_MIN_CHUNK);
-  // krátké měření (test, malý kus) nic nemění
-  assert.equal(nextChunkSize(20 * MiB, 1000, 3), 20 * MiB);
-  // celý kus za míň než půl vteřiny (optika) -> roste i tak, až na strop
-  assert.equal(nextChunkSize(TUS_MIN_CHUNK, TUS_MIN_CHUNK, 300), 2 * TUS_MIN_CHUNK);
-  assert.equal(nextChunkSize(TUS_MAX_CHUNK, TUS_MAX_CHUNK, 0), TUS_MAX_CHUNK);
-  // po výpadku menší
-  assert.equal(smallerChunk(40 * MiB), 20 * MiB);
-  assert.equal(smallerChunk(9 * MiB), TUS_MIN_CHUNK);
-  for (const [c, b, ms] of [[20 * MiB, 20 * MiB, 3333], [20 * MiB, 7 * MiB, 9999], [64 * MiB, 64 * MiB, 777]]) {
-    const n = nextChunkSize(c, b, ms);
+  assert.equal(tusChunkSize(160 * MiB), TUS_MIN_CHUNK);
+  assert.equal(tusChunkSize(1024 * MiB), Math.ceil((1024 * MiB) / 24 / (256 * 1024)) * 256 * 1024);
+  assert.equal(tusChunkSize(20 * 1024 * MiB), TUS_MAX_CHUNK);
+  for (const size of [1, 200 * MiB, 987654321, 3 * 1024 * MiB]) {
+    const n = tusChunkSize(size);
     assert.equal(n % (256 * 1024), 0, 'dělitelné 256 KiB');
     assert.ok(n >= 5 * MiB && n <= 200 * MiB);
   }
+});
+
+await test('po výpadku zůstávají kusy stejně velké (dřív se zmenšily a Cloudflare zbytek odmítl)', async () => {
+  const s = server({ selzeNa: [2] });
+  const velikost = TUS_CHUNK_SIZE * 3 + 999;
+  const delky = [];
+  const sledovany = async (url, init) => {
+    if (init?.method === 'PATCH') delky.push(init.body.size);
+    return s.doFetch(url, init);
+  };
+  await uploadResumable({ url: 'u', file: soubor(velikost), fetchImpl: sledovany, sleep: hnedTed });
+  assert.equal(s.stav.offset, velikost);
+  const plne = delky.slice(0, -1);
+  assert.ok(plne.every((n) => n === TUS_CHUNK_SIZE), 'velikosti kusů: ' + delky.join(','));
+});
+
+await test('stav nahrání u Cloudflare: celé / nedokončené / chybí / chyba', () => {
+  assert.equal(uploadStateFrom({ status: { state: 'pendingupload' } }), 'pending');
+  assert.equal(uploadStateFrom({ status: { state: 'queued' } }), 'uploaded');
+  assert.equal(uploadStateFrom({ status: { state: 'inprogress' } }), 'uploaded');
+  assert.equal(uploadStateFrom({ status: { state: 'ready' } }), 'uploaded');
+  assert.equal(uploadStateFrom({ status: { state: 'error' } }), 'error');
+  assert.equal(uploadStateFrom(null), 'missing');
+  assert.equal(uploadStateFrom({}), 'pending');
 });
 
 await test('práh pro dělení je pod limitem 200 MB', () => {
