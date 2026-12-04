@@ -102,6 +102,7 @@ export default function SettingsPage() {
   const [exporting, setExporting] = useState(false);
   const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
   const [confirmSignOutSettings, setConfirmSignOutSettings] = useState(false);
+  const [confirmSignOutEverywhere, setConfirmSignOutEverywhere] = useState(false);
   const [stripeAccountId, setStripeAccountId] = useState<string | null>(null);
   const [stripeOnboardingComplete, setStripeOnboardingComplete] = useState(false);
   const [subscriptionPrice, setSubscriptionPrice] = useState('');
@@ -359,9 +360,24 @@ export default function SettingsPage() {
     setExporting(false);
   }
 
+  /** Odhlášení jen v tomhle prohlížeči (výchozí signOut() by odhlásil i Kine do PC a mobil). */
   async function handleSignOutFromSettings() {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: 'local' });
     setConfirmSignOutSettings(false);
+    router.push('/');
+    router.refresh();
+  }
+
+  /** Všechna zařízení naráz - ztracený telefon, přihlášení na cizím počítači. */
+  async function handleSignOutEverywhere() {
+    setConfirmSignOutEverywhere(false);
+    const { error } = await supabase.auth.signOut({ scope: 'global' });
+    // Bez sítě se neodhlásí nic (ani tenhle prohlížeč) - to je potřeba říct, ne se tvářit,
+    // že jsou ostatní zařízení odhlášená.
+    if (error) {
+      setToast({ message: t('settingsSaveFailed'), type: 'error' });
+      return;
+    }
     router.push('/');
     router.refresh();
   }
@@ -681,10 +697,17 @@ export default function SettingsPage() {
           </div>
 
           <div className="panel">
-            <button type="button" onClick={() => setConfirmSignOutSettings(true)} className="settings-icon-button settings-danger">
-              <UiIcon name="logout" size={16} />
-              <span>{t('signOut')}</span>
-            </button>
+            <div className="settings-actions">
+              <button type="button" onClick={() => setConfirmSignOutSettings(true)} className="settings-icon-button settings-danger">
+                <UiIcon name="logout" size={16} />
+                <span>{t('signOut')}</span>
+              </button>
+              <button type="button" onClick={() => setConfirmSignOutEverywhere(true)} className="settings-icon-button">
+                <UiIcon name="logout" size={16} />
+                <span>{t('signOutEverywhere')}</span>
+              </button>
+            </div>
+            <p className="settings-hint">{t('signOutEverywhereHint')}</p>
           </div>
         </div>
       )}
@@ -704,6 +727,15 @@ export default function SettingsPage() {
           danger={false}
           onConfirm={handleSignOutFromSettings}
           onCancel={() => setConfirmSignOutSettings(false)}
+        />
+      )}
+
+      {confirmSignOutEverywhere && (
+        <ConfirmDialog
+          message={t('confirmSignOutEverywhere')}
+          confirmLabel={t('signOutEverywhere')}
+          onConfirm={handleSignOutEverywhere}
+          onCancel={() => setConfirmSignOutEverywhere(false)}
         />
       )}
     </div>

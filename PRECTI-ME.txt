@@ -1,3 +1,33 @@
+KINE web: odhlášení na webu už neodhlásí Kine do PC a mobil, nové tlačítko "Odhlásit všechna
+zařízení" (dodávka kine-0154-2026-12-04)
+==========================================================================================
+
+POSTUP
+1. Rozbal kine-web-0154.zip a obsah přetáhni do GitHubu (Kine) - 12 souborů, Commit.
+2. Žádná migrace, žádná nová proměnná ve Vercelu.
+3. Patří k tomu Kine do PC / Kine Clipper 0.18.0 (kine-desktop-0.18.0.zip) - appka se přestane
+   sama odhlašovat při výpadku sítě. Jedno bez druhého funguje, ale teprve obojí dohromady
+   řeší "appka mě každé dva dny odhlásí".
+4. Pořád platí: na GitHubu zbývá smazat složku kine-web-0135 a soubory ze seznamu "smazat"
+   ve stav-souboru.json (sestavení projde i bez toho, jen tam leží zbytečně).
+
+CO JE NOVÉ
+- OPRAVA: "Odhlásit se" na webu (nabídka u profilu i Nastavení -> Účet) odhlašovalo všechna
+  zařízení - tedy i Kine do PC, Kine Clipper a telefon. Supabase to tak dělá, když se neřekne
+  jinak. Kdo se odhlásil v prohlížeči (nebo přepínal účty), tomu se do pár minut odhlásila i
+  appka v počítači. Teď se odhlásí jen ten prohlížeč, ve kterém na tlačítko klikl
+  (components/ProfileMenu.tsx, app/settings/page.tsx).
+- NOVÉ: Nastavení -> Účet -> "Odhlásit všechna zařízení" - pro ztracený telefon nebo
+  přihlášení na cizím počítači. Ptá se na potvrzení; když se to bez sítě nepovede, řekne to
+  (neodhlásí potichu jen půlku). Texty v 8 jazycích (lib/i18n/*.ts).
+- Smazání účtu odhlašuje všechna zařízení dál - tam to tak má být.
+
+ZKONTROLOVÁNO
+- tsc bez chyb, všech 85 testů (tests/*.test.mjs) prošlo, next build prošel.
+- V ZIPu nejsou žádné klíče ani osobní údaje.
+
+==========================================================================================
+
 KINE web: kontrola bezpečnosti, chyb a rychlosti - oprava Next.js, vlastní titulky stránek,
 zablokované kanály pryč z náhledů odkazů a z mapy webu, stránky nečekají na databázi donekonečna
 (dodávka kine-0153-2026-12-04)

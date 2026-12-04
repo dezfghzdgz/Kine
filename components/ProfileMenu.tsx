@@ -98,7 +98,9 @@ export default function ProfileMenu({
   }
 
   async function handleSignOut() {
-    await supabase.auth.signOut();
+    // Jen tenhle prohlížeč. Výchozí signOut() odhlašuje všechna zařízení - tedy i Kine do PC
+    // a mobil; na to je v Nastavení -> Účet zvláštní tlačítko.
+    await supabase.auth.signOut({ scope: 'local' });
     setConfirmSignOut(false);
     setOpen(false);
     router.push('/');
