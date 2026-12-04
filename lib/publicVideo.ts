@@ -58,7 +58,9 @@ export const loadPublicVideo = cache(async (id: string, revalidate?: number): Pr
       .select('id, title, description, thumbnail_url, cloudflare_video_id, width, height, duration_seconds, views, created_at, owner_id, made_for_kids, hashtags, visibility, status, scheduled_at, is_premiere, profiles!videos_owner_id_fkey(username, display_name, is_banned, is_shadow_banned)')
       .eq('id', id)
       .maybeSingle();
-    if (error) {
+    // Jen když databáze odpověděla chybou (má kód) - výpadek sítě nebo vypršený strop
+    // (lib/fetchDeadline.ts) kód nemá a druhý pokus by čekání jen zdvojil.
+    if (error && (error as { code?: string }).code) {
       // Databáze bez sloupců o blokaci (migrace moderátorských rolí) - bez nich, jako dřív.
       ({ data, error } = (await client
         .from('videos')

@@ -1,3 +1,55 @@
+KINE web: kontrola bezpečnosti, chyb a rychlosti - oprava Next.js, vlastní titulky stránek,
+zablokované kanály pryč z náhledů odkazů a z mapy webu, stránky nečekají na databázi donekonečna
+(dodávka kine-0153-2026-12-04)
+==========================================================================================
+
+POSTUP
+1. Rozbal kine-web-0153.zip a obsah přetáhni do GitHubu (Kine). Je to 42 souborů (hodně
+   malých layout.tsx ve složkách app/...) - přetáhni celé složky najednou a počkej, až
+   GitHub ukáže všech 42, pak Commit.
+2. Žádná migrace, žádná nová proměnná ve Vercelu.
+3. Pořád platí: na GitHubu zbývá smazat složku kine-web-0135 a soubory ze seznamu "smazat"
+   ve stav-souboru.json (sestavení projde i bez toho, jen tam leží zbytečně).
+
+CO JE NOVÉ
+- Next.js 16.4.3 -> 16.4.6 (package.json, package-lock.json): bezpečnostní oprava, kterou
+  hlásil npm audit (střední závažnost). Kine postiženou funkci nepoužívá, ale verze má být
+  čistá. Po téhle dodávce npm audit: 0 hlášení.
+- Vlastní titulek každé stránky (lib/pageMeta.ts + app/<stránka>/layout.tsx): dřív mělo
+  24 stránek stejný titulek "Kine - the video platform for creators" - v panelech
+  prohlížeče, v historii ani ve vyhledávači nešly rozeznat. Teď "Explore | Kine",
+  "Settings | Kine", "Kine Plus"... Veřejné stránky (download, plus, explore, sparks,
+  search, terms, privacy, rules, copyright, donate) mají i vlastní popis a náhled odkazu -
+  odkaz na /download se v Discordu rozbalí jako "Download Kine Clipper and Kine for PC",
+  ne jako obecný popis webu.
+- OPRAVA: zablokovaný (i skrytě zablokovaný) kanál se dál ukazoval v náhledu odkazu na
+  kanál (jméno, popis, banner) a jeho kanál i videa byly v mapě webu pro vyhledávače.
+  Teď ne - stejně jako to už platilo pro jeho videa (app/channel/[id]/layout.tsx,
+  app/post/[id]/layout.tsx, app/sitemap.ts).
+- OPRAVA: titulek příspěvku byl "Jméno · Kine | Kine" (Kine dvakrát), u neexistující hry
+  a příspěvku "Kine | Kine", u /about "About Kine | Kine".
+- Stránky nečekají na databázi donekonečna (lib/fetchDeadline.ts, lib/supabaseServer.ts):
+  titulek a náhled odkazu se počítají dřív, než se stránka začne posílat. Když Supabase
+  neodpovídal, návštěvník čekal s prázdnou stránkou (video, kanál, přenos, příspěvek, hra).
+  Teď nejvýš 8 s a stránka se pošle s obecným titulkem. Při výpadku se už taky nezkouší
+  druhý, záložní dotaz, který by dopadl stejně (lib/publicVideo.ts, app/search/page.tsx) -
+  čekání při výpadku je poloviční.
+- /api/videos/lookup: úklid zaseklých videí běží na pozadí (odpověď na něj nečeká) a
+  cesta má strop 90 dotazů za minutu na adresu (je bez přihlášení a ptá se databáze).
+- /api/videos/collab-invite: seznam pozvaných se ořízne na 10 dřív, než jde do databáze.
+- Testy: nové tests/fetchDeadline.test.mjs a tests/pageMeta.test.mjs.
+
+CO JSEM ZKONTROLOVAL A JE V POŘÁDKU (beze změny)
+- Cesty API (85): u všech přihlášení, oprávnění správce a limity; podrobně platby,
+  webhooky (Stripe, Cloudflare) a cesty přidané od listopadu. Všech 56 tabulek z migrací
+  má zapnuté RLS; citlivé sloupce profilu chrání triggery. Hlavičky zabezpečení, service
+  worker, přesměrování po přihlášení, hledání (filtry PostgREST).
+- Velikost kódu v prohlížeči (první načtení ~380 kB gzip, velké knihovny se načítají až
+  při použití), dotazy na hlavní stránce jdou souběžně, pravidelné dotazy se zastaví,
+  když karta není vidět.
+
+==========================================================================================
+
 KINE web: spolupráce z Kine Clipperu (video z víc úhlů s kamarádem, jako na YouTube),
 klip kamaráda z Kine jako další úhel, oprava: video se spolupracovníky zůstávalo soukromé
 (dodávka kine-0152-2026-12-02)

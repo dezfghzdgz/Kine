@@ -93,6 +93,10 @@ async function searchVideos(query: string, maxRows: number): Promise<any[]> {
     return data.map((v: any) => ({ ...v, ...(details.get(v.id) ?? { profiles: null }) }));
   }
 
+  // Databáze neodpověděla vůbec (výpadek sítě - chyba bez kódu): záložní dotaz by dopadl
+  // stejně a stránka by čekala dvakrát tak dlouho.
+  if (error && !(error as { code?: string }).code) return [];
+
   // Záloha: staré hledání.
   const { data: videosRaw } = await supabaseServer
     .from('videos')
@@ -107,6 +111,8 @@ async function searchVideos(query: string, maxRows: number): Promise<any[]> {
 async function searchCreators(query: string): Promise<any[]> {
   const { data, error } = await supabaseServer.rpc('search_creators', { q: query, max_rows: 12 });
   if (!error && Array.isArray(data)) return data;
+  // Výpadek sítě (chyba bez kódu): záloha by dopadla stejně.
+  if (error && !(error as { code?: string }).code) return [];
 
   // Záloha. Čárka a závorky mají ve filtru PostgREST význam - z hledaného
   // textu se vyhodí, ať si nikdo nesloží vlastní podmínku.

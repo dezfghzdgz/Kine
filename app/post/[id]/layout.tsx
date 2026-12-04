@@ -12,25 +12,32 @@ export const revalidate = 300;
  */
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return { title: 'Kine' };
+  // Titulek { absolute }: šablona webu ('%s | Kine') by k němu jinak přidala Kine podruhé.
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return { title: { absolute: 'Kine' } };
   // Metadata postu smí být až 5 minut stará (revalidate výše) - API cesty čtou vždy čerstvě.
-  const { data: post } = await supabaseServerCached(300)
+  const client = supabaseServerCached(300);
+  let { data: post, error } = await client
     .from('posts')
-    .select('*, profiles!posts_owner_id_fkey(username, display_name, is_banned)')
+    .select('*, profiles!posts_owner_id_fkey(username, display_name, is_banned, is_shadow_banned)')
     .eq('id', id)
     .maybeSingle();
+  // Databáze bez sloupce is_shadow_banned (odpověděla chybou s kódem): bez něj, jako dřív.
+  if (error && (error as { code?: string }).code) {
+    ({ data: post } = (await client.from('posts').select('*, profiles!posts_owner_id_fkey(username, display_name, is_banned)').eq('id', id).maybeSingle()) as any);
+  }
   const author = (post as any)?.profiles;
-  if (!post || author?.is_banned) return { title: 'Kine', robots: { index: false, follow: false } };
+  // Zablokovaný i skrytě zablokovaný kanál: nic (čte se tu bez RLS) - jako u videí a kanálu.
+  if (!post || author?.is_banned || author?.is_shadow_banned) return { title: { absolute: 'Kine' }, robots: { index: false, follow: false } };
   const name = author?.display_name || author?.username || 'Kine';
   // Příspěvek jen pro členy: náhled odkazu nesmí prozradit text ani fotky (čte se tu bez RLS).
   if ((post as any).members_only) {
-    return { title: `${name} · Kine`, robots: { index: false, follow: false }, openGraph: { type: 'article', title: `${name} · Kine`, siteName: 'Kine' } };
+    return { title: { absolute: `${name} · Kine` }, robots: { index: false, follow: false }, openGraph: { type: 'article', title: `${name} · Kine`, siteName: 'Kine' } };
   }
   const text = shorten(post.content) ?? (post.type === 'poll' ? (post.poll_options ?? []).map((o: any) => o?.text).filter(Boolean).join(' · ') : null);
   const image = postImages(post)[0];
   const url = `${SITE_URL}/post/${post.id}`;
   return {
-    title: `${name} · Kine`,
+    title: { absolute: `${name} · Kine` },
     description: text ?? undefined,
     alternates: { canonical: url },
     openGraph: { type: 'article', title: `${name} · Kine`, description: text ?? undefined, url, siteName: 'Kine', images: image ? [{ url: image }] : undefined },

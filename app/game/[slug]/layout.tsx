@@ -13,7 +13,8 @@ export const revalidate = 3600;
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const game = gameBySlug(slug);
-  if (!game) return { title: 'Kine', robots: { index: false, follow: false } };
+  // { absolute }: šablona webu ('%s | Kine') by jinak udělala "Kine | Kine".
+  if (!game) return { title: { absolute: 'Kine' }, robots: { index: false, follow: false } };
   let hasVideos = true;
   try {
     let query = supabaseServerCached(3600)

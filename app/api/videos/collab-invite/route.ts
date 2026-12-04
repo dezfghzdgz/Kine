@@ -42,7 +42,8 @@ export async function POST(req: NextRequest) {
   if (!row || row.owner_id !== user.id) return NextResponse.json({ error: 'Video nenalezeno.' }, { status: 404 });
 
   const requested: string[] = Array.isArray(body?.collaboratorIds) ? body.collaboratorIds.filter((x: unknown) => typeof x === 'string').map((x: string) => x.toLowerCase()) : [];
-  const valid = requested.filter(isUuid);
+  // Nejvýš 10 (víc pickInvites stejně nevezme) - seznam jde do dotazů na databázi.
+  const valid = [...new Set(requested.filter(isUuid))].slice(0, 10);
   if (valid.length === 0) return NextResponse.json({ invited: [], failed: [] });
 
   const [existingRes, mineRes, theirsRes, profilesRes] = await Promise.all([

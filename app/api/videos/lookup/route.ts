@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { refreshFromCloudflare, sweepProcessing } from '@/lib/markVideoReady';
+import { runInBackground } from '@/lib/background';
+import { allowRequest, tooManyRequests } from '@/lib/rateLimit';
+import { clientIpKey } from '@/lib/clientIp';
 
 // Záloha pro stránku /watch, když prohlížeč video přes RLS nevidí.
 //
@@ -26,6 +29,9 @@ import { refreshFromCloudflare, sweepProcessing } from '@/lib/markVideoReady';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(req: NextRequest) {
+  // Bez přihlášení a pokaždé s dotazem do databáze - strop na adresu, ať tím nejde databázi
+  // zahltit (stránka videa se sem ptá jen jako záloha, pár dotazů za návštěvu).
+  if (!allowRequest(`video-lookup:${clientIpKey(req.headers)}`, 90, 60 * 1000)) return tooManyRequests(30);
   const body = await req.json().catch(() => ({}));
   const videoId = typeof body?.videoId === 'string' ? body.videoId.trim() : '';
   if (!UUID.test(videoId)) {
@@ -61,7 +67,9 @@ export async function POST(req: NextRequest) {
     } catch {
       // Cloudflare neodpověděl - stránka si video ověří znovu za chvíli.
     }
-    await sweepProcessing();
+    // Úklid ostatních zaseklých videí na pozadí - odpověď na ně nečeká (dotazy
+    // u Cloudflare za cizí videa by stránku zdržely i o vteřiny).
+    runInBackground(sweepProcessing(), 'úklid zaseklých videí');
   }
 
   const owner = !!userId && video.owner_id === userId;

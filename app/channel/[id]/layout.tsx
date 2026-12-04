@@ -15,13 +15,22 @@ type ProfileRow = {
 async function loadProfile(id: string): Promise<ProfileRow | null> {
   try {
     // Metadata kanálu smí být až 5 minut stará (revalidate výše) - API cesty čtou vždy čerstvě.
-    const { data } = await supabaseServerCached(300)
+    const client = supabaseServerCached(300);
+    let { data, error } = await client
       .from('profiles')
-      .select('username, display_name, avatar_url, banner_url, bio')
+      .select('username, display_name, avatar_url, banner_url, bio, is_banned, is_shadow_banned')
       .eq('id', id)
       .maybeSingle();
-
-    return (data as ProfileRow | null) ?? null;
+    // Databáze bez sloupců o blokaci (odpověděla chybou s kódem): bez nich, jako dřív.
+    // Výpadek sítě kód nemá a druhý pokus by čekání jen zdvojil.
+    if (error && (error as { code?: string }).code) {
+      ({ data, error } = (await client.from('profiles').select('username, display_name, avatar_url, banner_url, bio').eq('id', id).maybeSingle()) as any);
+    }
+    const row = data as (ProfileRow & { is_banned?: boolean | null; is_shadow_banned?: boolean | null }) | null;
+    // Zablokovaný kanál: náhled odkazu ani vyhledávač jeho jméno, popis a banner neukážou
+    // (čte se tu bez RLS, které ho ostatním schová) - stejně jako u jeho videí (lib/publicVideo.ts).
+    if (!row || row.is_banned === true || row.is_shadow_banned === true) return null;
+    return row;
   } catch {
     return null;
   }
