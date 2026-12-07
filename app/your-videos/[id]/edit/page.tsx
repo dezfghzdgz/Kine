@@ -60,6 +60,8 @@ export default function EditVideoPage() {
   // Sloupec video_segments je až s migrací placena-propagace - bez ní se úseky neukládají.
   const [segmentsSupported, setSegmentsSupported] = useState(false);
   const [segmentProblem, setSegmentProblem] = useState<{ problem: SegmentProblem; row: number | null } | null>(null);
+  // Co je z placené propagace a úseků uložené (JSON) - server se volá jen při změně.
+  const [savedPromotion, setSavedPromotion] = useState('');
   const [durationSeconds, setDurationSeconds] = useState<number | null>(null);
   const [videoLanguage, setVideoLanguage] = useState<string | null>(null);
   // Hra (lib/games.ts) - jen u videa v kategorii Hry; mění ji server (app/api/videos/game).
@@ -256,6 +258,12 @@ export default function EditVideoPage() {
     setSegmentsSupported(Object.prototype.hasOwnProperty.call(video, 'video_segments'));
     setDurationSeconds(typeof video.duration_seconds === 'number' ? video.duration_seconds : null);
     setSegmentRows(segmentsToRows(sanitizeSegments(video.video_segments, video.duration_seconds)));
+    {
+      // Stejný tvar, jaký vznikne při uložení (úsek sponzora štítek zapíná sám).
+      const loaded = rowsToSegments(segmentsToRows(sanitizeSegments(video.video_segments, video.duration_seconds)), typeof video.duration_seconds === 'number' ? video.duration_seconds : null).segments;
+      const supported = Object.prototype.hasOwnProperty.call(video, 'video_segments');
+      setSavedPromotion(JSON.stringify([video.has_paid_promotion === true || loaded.some((x) => x.kind === 'sponsor'), supported ? loaded : null]));
+    }
     setVideoLanguage(video.language ?? null);
     setVideoReady(video.status === 'ready');
     setVideoCategory(video.category ?? null);
@@ -405,17 +413,35 @@ export default function EditVideoPage() {
         visibility,
         chapters,
         captions,
-        has_paid_promotion: hasPaidPromotion,
-        ...(segmentsSupported ? { video_segments: segmentResult.segments } : {}),
       })
       .eq('id', videoId);
 
-    setSaving(false);
-
     if (error) {
+      setSaving(false);
       setToast({ message: t('saveFailedNote').replace('{message}', error.message), type: 'error' });
       return;
     }
+
+    // Placená propagace a úseky: z prohlížeče je databáze měnit nedovolí (pouští jen název,
+    // popis, náhled, viditelnost, kapitoly, titulky) a jeden nepovolený sloupec shodí celé
+    // uložení - ukládá je proto server (app/api/videos/promotion), a jen když se změnily.
+    const promotionKey = JSON.stringify([hasPaidPromotion, segmentsSupported ? segmentResult.segments : null]);
+    if (promotionKey !== savedPromotion) {
+      const res = await fetch('/api/videos/promotion', {
+        method: 'POST',
+        headers: { ...(await authHeaders()), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ videoId, hasPaidPromotion, ...(segmentsSupported ? { segments: segmentResult.segments } : {}) }),
+      }).catch(() => null);
+      if (!res?.ok) {
+        const problem = (await res?.json().catch(() => null)) as { error?: string } | null;
+        setSaving(false);
+        setToast({ message: t('saveFailedNote').replace('{message}', problem?.error ?? 'placená propagace'), type: 'error' });
+        return;
+      }
+      setSavedPromotion(promotionKey);
+    }
+
+    setSaving(false);
     setPaidPromotion(hasPaidPromotion);
     if (segmentsSupported) setSegmentRows(segmentsToRows(segmentResult.segments));
 

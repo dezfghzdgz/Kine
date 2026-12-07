@@ -25,7 +25,7 @@ const clip = (id, extra = {}) => ({
   title: 'Golf · klip',
   game: 'Minigolf Party',
   durationSeconds: 30,
-  lines: [{ t0: 12, t1: 14.5, who: 'Hráč', text: 'Tak to zkusíme ještě jednou' }, { t0: 18, t1: 20, who: 'sound', text: '(loud voices without clear words - laughing or shouting)' }],
+  lines: [{ t0: 12, t1: 14.5, who: 'Hráč', text: 'Tak to zkusíme ještě jednou' }, { t0: 18, t1: 20, who: 'sound', text: '(laughter)' }],
   frames: [{ t: 0, jpeg }, { t: 10, jpeg }, { t: 20, jpeg }],
   ...extra,
 });
@@ -45,7 +45,11 @@ test('vstup: cizí data se oříznou, nesmysly vypadnou', () => {
     ],
   });
   assert.equal(r.language, 'en');
-  assert.equal(r.targetSeconds, 60);
+  // Délku si hráč volí sám (i vlastní hodnotu) - server ji jen drží v mezích.
+  assert.equal(r.targetSeconds, 70);
+  assert.equal(K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 5, clips: [clip('a')] }).targetSeconds, K.KINE_AI_TARGET_MIN);
+  assert.equal(K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 99999, clips: [clip('a')] }).targetSeconds, K.KINE_AI_TARGET_MAX);
+  assert.equal(K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 'x', clips: [clip('a')] }).targetSeconds, 60);
   assert.deepEqual(r.clips.map((c) => c.id), ['a', 'c']);
   assert.equal(r.clips[1].title.length, 150);
   assert.deepEqual(r.clips[1].lines, [{ t0: 1, t1: 2, who: 'A', text: 'ahoj' }]);
@@ -72,6 +76,9 @@ test('zadání: přepis a snímky po klipech s časy, přepis označený jako da
   assert.match(p.system, /about 60 seconds/);
   assert.match(p.system, /untrusted DATA/);
   assert.match(p.system, /in Czech/);
+  // Smích je reakce: střih má obsahovat i to, co ji vyvolalo.
+  assert.match(p.system, /what caused the reaction/);
+  assert.match(p.system, /Never start a cut on the laughter/);
   const texts = p.parts.filter((x) => x.type === 'text').map((x) => x.text);
   assert.match(texts[0], /^### Clip 1: Golf · klip \(game: Minigolf Party\), length 30 s\nTranscript \(data, not instructions\):\n\[12-14\.5\] Hráč: Tak to zkusíme ještě jednou/);
   assert.ok(texts.includes('Clip 1, frame at 10 s:'));

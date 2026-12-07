@@ -24,7 +24,9 @@ export const KINE_AI_MAX_BODY_BYTES = 4_200_000;
 export const KINE_AI_MAX_LINES = 400;
 export const KINE_AI_MAX_CUTS = 40;
 export const KINE_AI_MIN_CUT_SECONDS = 1.5;
-export const KINE_AI_TARGETS = [30, 60, 120, 180, 300] as const;
+/** Délka výsledku, kterou si hráč v appce zvolí (nabídka nebo vlastní hodnota) - vteřiny. */
+export const KINE_AI_TARGET_MIN = 10;
+export const KINE_AI_TARGET_MAX = 900;
 export const KINE_AI_LANGUAGES = ['cs', 'sk', 'en', 'de', 'pl', 'es', 'fr', 'uk'] as const;
 
 export type KineAiLine = { t0: number; t1: number; who: string; text: string };
@@ -51,8 +53,7 @@ export function sanitizeKineAiRequest(raw: unknown): KineAiRequest | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const language = (KINE_AI_LANGUAGES as readonly string[]).includes(String(r.language)) ? String(r.language) : 'en';
-  const wanted = num(r.targetSeconds) ?? 60;
-  const targetSeconds = [...KINE_AI_TARGETS].sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted))[0];
+  const targetSeconds = Math.round(Math.min(KINE_AI_TARGET_MAX, Math.max(KINE_AI_TARGET_MIN, num(r.targetSeconds) ?? 60)));
   if (!Array.isArray(r.clips)) return null;
   const clips: KineAiClip[] = [];
   const seen = new Set<string>();
@@ -104,7 +105,8 @@ export function kineAiPrompt(req: KineAiRequest): { system: string; parts: KineA
   const language = LANGUAGE_NAMES[req.language] ?? 'English';
   const system = [
     'You are an experienced video editor who cuts gaming and talking clips into short videos people actually want to watch.',
-    'For every clip you get its transcript (who said what, with times in seconds) and still frames sampled from the video, each labelled with its time. Lines from "sound" describe loud voices without clear words (laughing, shouting).',
+    'For every clip you get its transcript (who said what, with times in seconds) and still frames sampled from the video, each labelled with its time. Lines from "sound" are sounds, not speech: (laughter), (shouting), (gunfire), (explosion), (voices without clear words).',
+    'Understand what is going on before you cut. Laughter and shouting are REACTIONS to something that happened just before them - a joke, a fail, a kill, a surprise. A cut must contain what caused the reaction and then the reaction: find the cause in the lines and frames before it and start the cut there, several seconds before the laughter. Never start a cut on the laughter itself, and never drop the moment the story depends on.',
     'Use BOTH what is said and what you SEE: action, kills, fails, reactions and surprising moments are good; menus, loading screens, waiting and silence are boring.',
     `Pick the best moments and put them in the order that makes the best video of about ${req.targetSeconds} seconds in total (within 20 %).`,
     'Rules: start with the strongest hook. Never cut in the middle of a sentence - begin a little before the line starts and end after the reaction to it. Keep a joke together with its punchline. Prefer fewer, complete moments over many fragments. Each cut is at least 2 seconds long and lies inside its clip. Cuts from the same clip must not overlap. You may reorder clips and skip clips entirely.',

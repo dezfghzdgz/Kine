@@ -1,12 +1,33 @@
 KINE web: Kine AI, která vidí i obraz, sdílení dat pro zlepšování AI a upravené zásady
-(dodávka kine-0155-2026-12-07)
+(dodávka kine-0156-2026-12-07 - nahrazuje dodávku 0155, kterou už nahrávat nemusíš)
 ==========================================================================================
 
+OPRAVA CHYBY (app/your-videos/[id]/edit/page.tsx, nová app/api/videos/promotion/route.ts)
+- Úprava videa hlásila "Uložení se nepovedlo: permission denied for table videos" - při KAŽDÉM
+  uložení, tedy i při přepnutí soukromého videa na veřejné. Příčina: od dodávky s placenou
+  propagací posílala stránka z prohlížeče dva sloupce (placená propagace, úseky), které databáze
+  z prohlížeče měnit nedovolí, a jeden nepovolený sloupec shodí celé uložení. Teď je ukládá
+  server - jen vlastníkovi videa. Žádná migrace, stačí nahrát ZIP.
+- tests/videoEditColumns.test.mjs hlídá, aby se to nevrátilo: projde všechny úpravy tabulky
+  videos z prohlížeče a ohlásí sloupec, který databáze nepovoluje.
+- Náhled odkazu: obrázek z videa (a u krátkého klipu přehrání přímo v Discordu) dostane jen
+  VEŘEJNÉ a zpracované video - soukromé nesmí přes náhled prozradit ani název, proto u něj
+  vyjede obecný obrázek Kine. Kine Clipper nahrává klipy ve výchozím stavu jako soukromé;
+  po téhle opravě ho přepneš na veřejné a nově vložený odkaz už ukáže snímek z videa.
+
+NAVÍC PROTI 0155 (lib/kineAi.ts, tests/kineAi.test.mjs)
+- Zadání pro Kine AI: smích a křik jsou reakce na něco, co se stalo těsně předtím - střih musí
+  obsahovat i to, co reakci vyvolalo, a nesmí začínat až u smíchu. Appka 0.22.0 k tomu posílá
+  i zvuky poznané v klipu: (laughter), (shouting), (gunfire), (explosion).
+- Délka výsledku: hráč si ji v appce volí sám (15 s až 10 min, nebo vlastní 10-900 s) a server
+  ji bere, jak je - dřív ji zaokrouhloval na 30 / 60 / 120 / 180 / 300 s.
+- Nic dalšího se nemění: stejná migrace, stejné proměnné ve Vercelu, stejný postup.
+
 POSTUP (v tomhle pořadí)
-1. Rozbal kine-web-0155.zip a obsah přetáhni do GitHubu (Kine) - 17 souborů, Commit.
+1. Rozbal kine-web-0156.zip a obsah přetáhni do GitHubu (Kine) - 20 souborů, Commit.
 2. Supabase -> SQL Editor -> New query -> vlož celý obsah supabase-migration-ai-data.sql -> Run.
    (Tabulky pro souhlasy, počítadlo použití, vzorky a soukromé úložiště "ai-data". Jde pustit znovu.)
-3. Patří k tomu Kine Clipper 0.21.0 (kine-desktop-0.21.0.zip).
+3. Patří k tomu Kine Clipper 0.22.0 (kine-desktop-0.22.0.zip; obsahuje i 0.21.0).
    DOKUD NEUDĚLÁŠ KROK 4, nic se nemění: appka píše "Kine AI se připravuje" a nic neposílá.
 4. Klíč poskytovatele AI do Vercelu (návod níž). Teprve tím se Kine AI zapne.
 
