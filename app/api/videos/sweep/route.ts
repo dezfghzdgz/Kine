@@ -5,6 +5,7 @@ import { sweepNudity } from '@/lib/nudityScan';
 import { costAlertCheck } from '@/lib/costs';
 import { sweepLiveExtras } from '@/lib/liveScheduleServer';
 import { sweepMaintenance } from '@/lib/maintenance';
+import { sweepAiData } from '@/lib/kineAiServer';
 
 export const dynamic = 'force-dynamic';
 // Kontrola obsahu starších videí potřebuje pár desítek sekund (model běží na procesoru).
@@ -73,9 +74,11 @@ export async function GET(req: NextRequest) {
   if (force) await sweepLiveExtras().catch(() => undefined);
   // Kvalita videí pro doporučování a úklid osobních údajů (lib/maintenance.ts).
   const maintenance = force ? await sweepMaintenance().catch(() => null) : null;
+  // Kine AI: vzorky pro zlepšování AI starší 3 let a záznamy o použití starší roku (lib/kineAiServer.ts).
+  const aiData = force ? await sweepAiData().catch(() => null) : null;
   // Nezkontrolovaná videa (nahraná před zapnutím kontroly nahoty) - po pár kouscích, jen do zbytku
   // času funkce (60 s). Bez ověřeného cronu nejvýš jednou za 5 minut, ať se tudy nedá pálit výkon serveru.
   const left = Math.max(5_000, Math.min(40_000, 50_000 - (Date.now() - started)));
   const nudityChecked = await sweepNudity({ max: 6, budgetMs: left, force: !!secret }).catch(() => 0);
-  return NextResponse.json({ ...result, nudityChecked, costAlerts, maintenance }, { headers: { 'Cache-Control': 'no-store' } });
+  return NextResponse.json({ ...result, nudityChecked, costAlerts, maintenance, aiData }, { headers: { 'Cache-Control': 'no-store' } });
 }

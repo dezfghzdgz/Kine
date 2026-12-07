@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { SITE_URL } from '@/lib/linkPreview';
 import { enforcedDesktopMinVersion } from '@/lib/desktopGate';
+import { kineAiConfig } from '@/lib/kineAi';
 
 /**
  * Konfigurace pro appku Kine do PC (kine-desktop).
@@ -29,6 +30,8 @@ export async function GET() {
       // jen když je požadovaná verze už vydaná. Appka od 0.11.0 podle toho sama
       // řekne "aktualizuj" (starší verze hodnotu ignorují, odmítne je server).
       minDesktopVersion: (await enforcedDesktopMinVersion()) ?? '0.1.0',
+      // Je Kine AI zapojená (klíč poskytovatele AI ve Vercelu)? Appka ji podle toho nabízí nebo píše "připravuje se".
+      kineAi: !!kineAiConfig(process.env),
     },
     {
       headers: { 'Access-Control-Allow-Origin': '*' },

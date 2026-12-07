@@ -3,6 +3,7 @@ import { supabaseServer } from '@/lib/supabaseServer';
 import { deleteStreamVideo, isCloudflareUid, processCloudflareCleanup, queueCloudflareDelete } from '@/lib/cloudflareVideos';
 import { deleteLiveInput } from '@/lib/liveStream';
 import { cancelStripeSubscriptionsOf } from '@/lib/stripeCancel';
+import { deleteSamples } from '@/lib/kineAiServer';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -48,6 +49,10 @@ export async function POST(req: NextRequest) {
   for (const v of (videos ?? []) as { cloudflare_video_id: string | null }[]) if (isCloudflareUid(v.cloudflare_video_id)) uids.add(v.cloudflare_video_id);
   for (const t of ((tickets.data ?? []) as { cf_uid: string }[])) if (isCloudflareUid(t.cf_uid)) uids.add(t.cf_uid);
   const inputId = (input.data as { cf_input_id?: string | null } | null)?.cf_input_id ?? null;
+
+  // Vzorky pro zlepšování AI (Kine Clipper): soubory v úložišti by po smazání účtu osiřely -
+  // pryč s nimi ještě před účtem. Řádky pak smaže kaskáda (a nechají po sobě id v ai_deleted).
+  await deleteSamples(userId).catch(() => 0);
 
   const { error: deleteError } = await supabaseServer.auth.admin.deleteUser(userId);
   if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 500 });

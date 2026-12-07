@@ -38,9 +38,9 @@ export const RULES_UPDATED = { cs: '30. října 2026', en: '30 October 2026' };
 /** Starší název (dřívější importy). */
 export const LEGAL_UPDATED = RULES_UPDATED;
 /** Podmínky a ochrana údajů: účinnost posledního znění. */
-export const TERMS_UPDATED = { cs: '30. října 2026', en: '30 October 2026' };
+export const TERMS_UPDATED = { cs: '7. prosince 2026', en: '7 December 2026' };
 /** Ochrana osobních údajů: ankety v chatu, připomenutí vysílání, klipy z vysílání, raidy (0137); konkrétní doby uchování (0138). */
-export const PRIVACY_UPDATED = { cs: '3. listopadu 2026', en: '3 November 2026' };
+export const PRIVACY_UPDATED = { cs: '7. prosince 2026', en: '7 December 2026' };
 
 const OPERATOR_CS = operatorLine('cs');
 const OPERATOR_EN = operatorLine('en');
@@ -588,7 +588,7 @@ export const TERMS: LegalDoc = {
           `K aplikacím ti udělujeme nevýhradní, nepřevoditelnou a odvolatelnou licenci k instalaci a používání pro osobní účely v souladu s těmito podmínkami.`,
           `Aplikace nesmíš upravovat, zpětně analyzovat, dekompilovat, obcházet jejich ochranu nebo kontrolu předplatného ani šířit jejich upravené verze - s výjimkou případů, které výslovně dovoluje zákon.`,
           `Aplikace se samy aktualizují. Starší verze mohou kvůli bezpečnosti a dodržování pravidel přestat fungovat nebo ztratit placené funkce. Testovací verze poskytujeme bez záruky.`,
-          `Aplikace nahrávají obrazovku, zvuk a případně kameru jen na tvém zařízení; na Kine nic neodesílají, dokud obsah nenahraješ ty (nebo automatické nahrávání, pokud si ho s Klipy Plus zapneš).`,
+          `Aplikace nahrávají obrazovku, zvuk a případně kameru jen na tvém zařízení; na Kine nic neodesílají, dokud obsah nenahraješ ty (nebo automatické nahrávání, pokud si ho s Klipy Plus zapneš). Výjimkou je Kine AI a sdílení dat pro zlepšování AI v Kine Clipperu - obojí jen když si to sám zapneš; co se při tom posílá, popisuje /privacy. Kine AI je pomocník: návrh sestřihu si před vytvořením videa zkontroluj, za výsledek a za to, co s ním uděláš, odpovídáš ty. Dostupnost a denní limity Kine AI se můžou měnit.`,
           `Za nahraný a zveřejněný obsah odpovídáš ty - například za hlasy spoluhráčů, hudbu ve hře a dodržení pravidel vydavatelů her.`,
         ],
       },
@@ -796,7 +796,7 @@ export const TERMS: LegalDoc = {
           `We grant you a non-exclusive, non-transferable and revocable licence to install and use the apps for personal purposes in accordance with these terms.`,
           `You must not modify, reverse engineer or decompile the apps, circumvent their protection or subscription checks, or distribute modified versions - except where expressly permitted by law.`,
           `The apps update themselves. For security and compliance reasons, older versions may stop working or lose paid features. Test versions are provided without warranty.`,
-          `The apps record your screen, sound and, if enabled, your camera only on your device; nothing is sent to Kine until you upload content (or automatic uploading does, if you turn it on with Clips Plus).`,
+          `The apps record your screen, sound and, if enabled, your camera only on your device; nothing is sent to Kine until you upload content (or automatic uploading does, if you turn it on with Clips Plus). The exceptions are Kine AI and data sharing for improving the AI in Kine Clipper - both only if you turn them on yourself; /privacy describes what is sent. Kine AI is a helper: check the suggested edit before creating the video; you are responsible for the result and for what you do with it. The availability and daily limits of Kine AI may change.`,
           `You are responsible for what you record and publish - for example your teammates' voices, in-game music and compliance with game publishers' rules.`,
         ],
       },
@@ -892,7 +892,9 @@ export const PRIVACY: LegalDoc = {
           `Oznámení na telefon a počítač (jen když si je zapneš): adresa tvého zařízení u push služby prohlížeče (Google, Apple, Mozilla nebo Microsoft), jazyk, typ prohlížeče a co ti má chodit. Obsah oznámení je šifrovaný - push služba ho nepřečte. Vypneš je v Nastavení → Oznámení; zařízení, které oznámení zruší, smažeme.`,
           `Platby: probíhají přes Stripe. My vidíme jen co a kdy jsi zaplatil, stav předplatného a označení zákazníka u Stripe - čísla karet nevidíme. U podpor, Super díky a předplatného kanálu vidí tvůrce tvé jméno, částku a vzkaz; vzkazy u podpor a Super díky jsou veřejné.`,
           `Technické údaje: IP adresa (u zhlédnutí - aby nešlo nafukovat čísla - a kvůli bezpečnosti a omezení zneužití), přibližná země podle IP adresy (jen k zobrazení ceny ve správné měně, neukládá se), typ zařízení a prohlížeče, hlášení chyb (co se pokazilo, na jaké stránce, na jakém zařízení) a nastavení uložená v tvém prohlížeči (vzhled, jazyk, hlasitost).`,
-          `Aplikace Kine do PC a Kine Clipper: klipy a nahrávky zůstávají na tvém počítači. Na Kine jde jen to, co nahraješ (nebo automatické nahrávání, pokud si ho zapneš), a to, co je potřeba ke spojení s účtem. Protokol pro řešení potíží zůstává u tebe - pošleš ho jen ty sám.`,
+          `Aplikace Kine do PC a Kine Clipper: klipy a nahrávky zůstávají na tvém počítači. Titulky z řeči, rozpoznání hlasů (i zapamatované hlasy) a sestřih bez AI běží jen v počítači - nic z toho se neposílá. Na Kine jde jen to, co nahraješ (nebo automatické nahrávání, pokud si ho zapneš), to, co je potřeba ke spojení s účtem, a to, co popisují další dva body - jen když si to sám zapneš. Protokol pro řešení potíží zůstává u tebe - pošleš ho jen ty sám.`,
+          `Kine AI v Kine Clipperu (jen když ji použiješ): aby mohla navrhnout sestřih, pošle appka na Kine přepis řeči z vybraných klipů s časy a označením mluvčích, názvy klipů, název hry a zmenšené snímky z těch klipů. Kine je předá poskytovateli AI, který z nich navrhne střihy, a vrátí ti plán. Obsah požadavku neukládáme - zapíšeme jen, že jsi Kine AI použil, kdy, kolik snímků šlo a kolik to stálo (kvůli denním limitům). Samotné video se neposílá; stříhá se v tvém počítači.`,
+          `Sdílení dat pro zlepšování AI (dobrovolné, jen když ho v Kine Clipperu zapneš): po AI sestřihu pošle appka plán střihů od AI, tvoje úpravy toho plánu, tvoje hodnocení (palec nahoru nebo dolů a důvod), přepis řeči a názvy vybraných klipů, název hry, zmenšené snímky z těch klipů a zmenšenou kopii výsledného videa se zvukem. V takovém videu a přepisu může být slyšet i to, co říkali lidé, se kterými hraješ, a vidět to, co bylo na obrazovce - sdílení proto zapínej jen tehdy, když s tím ti lidé souhlasí. Kdo sdílení nezapne, používá Kine Clipper dál; jen Kine AI je zdarma pouze pro ty, kdo sdílí (s předplatným Klipy Plus ji máš i bez sdílení).`,
         ],
       },
       {
@@ -903,6 +905,8 @@ export const PRIVACY: LegalDoc = {
           `Bezpečnost, ochrana před spamem, podvody a zneužitím, moderace a automatická kontrola nahoty (oprávněný zájem a plnění právních povinností).`,
           `Platby a účetnictví (plnění smlouvy a právní povinnost).`,
           `Hlášení chyb, abychom je mohli opravit (oprávněný zájem).`,
+          `Kine AI - návrh sestřihu, o který sis řekl (plnění smlouvy).`,
+          `Zlepšování AI sestřihu ze sdílených vzorků: vyhodnocujeme, co se povedlo a co ne, ladíme podle toho zadání a pravidla a trénujeme na nich vlastní modely provozovatele (tvůj souhlas - kdykoli ho můžeš odvolat). K ničemu jinému vzorky nepoužíváme.`,
           `Tvoje údaje nepoužíváme k reklamě a neprodáváme je.`,
         ],
       },
@@ -913,6 +917,7 @@ export const PRIVACY: LegalDoc = {
           `Seznam podporovatelů (playkine.com/supporters) ukazuje přezdívky z Instagramu lidí, kteří o to stáli (a případně odkaz na jejich kanál na Kine) - nic dalšího. Kdo tam být nechce, napíše nám a přezdívku smažeme.`,
           `Naši dodavatelé, kteří pro nás údaje zpracovávají: Supabase (databáze, přihlášení, obrázky), Cloudflare (ukládání a přehrávání videí a vysílání, automatické titulky, stahování aplikací a ochrana proti botům při registraci a přihlášení - Turnstile, který kvůli tomu vyhodnotí technické údaje o prohlížeči), Vercel (provoz webu), Stripe (platby a výplaty tvůrcům), GitHub (stahování a aktualizace aplikací) a Google (e-mail podpory, když nám napíšeš).`,
           `Push služby prohlížečů (Google, Apple, Mozilla, Microsoft) doručují oznámení na tvoje zařízení, když si je zapneš - dostanou jen šifrovanou zprávu.`,
+          `Poskytovatel AI pro Kine AI - Google (Gemini API) nebo Anthropic (Claude API), podle toho, který je zrovna zapojený: dostane přepis a snímky z jednoho požadavku jen kvůli jeho vyřízení. Používáme placené rozhraní, u kterého poskytovatel podle svých podmínek obsah nepoužívá k trénování vlastních modelů. Sdílené vzorky pro zlepšování AI poskytovateli AI ani nikomu dalšímu nepředáváme: leží v soukromém úložišti u Supabase a provozovatel si je stahuje do vlastního zabezpečeného počítače, kde na nich AI trénuje.`,
           `Úřady jen tehdy, když to vyžaduje zákon (například oznámení zneužívání dětí).`,
         ],
       },
@@ -928,6 +933,7 @@ export const PRIVACY: LegalDoc = {
           `Údaje účtu a tvůj obsah po dobu, kdy máš účet. Po smazání účtu je smažeme (a zrušíme tvá předplatná u Stripe); ze záloh zmizí během několika týdnů.`,
           `Doklady o platbách tak dlouho, jak ukládají účetní a daňové předpisy.`,
           `IP adresu u zhlédnutí smažeme po 30 dnech (samotné zhlédnutí zůstane bez ní - kvůli statistikám kanálu), hlášení chyb po 30 dnech a IP adresy pokusů o přihlášení po 2 dnech.`,
+          `Sdílené vzorky pro zlepšování AI, dokud je nesmažeš (Kine Clipper → Nastavení → Účet → Kine AI a sdílení dat → Smazat moje sdílená data), nejdéle 3 roky. Po smazání zmizí ze serveru hned a z kopie u provozovatele při její nejbližší aktualizaci, nejpozději do 30 dnů. Z modelu, který se na nich mezitím učil, už jednotlivý vzorek vyjmout nejde. Záznam o použití Kine AI (bez obsahu) mažeme po 12 měsících.`,
         ],
       },
       {
@@ -937,6 +943,7 @@ export const PRIVACY: LegalDoc = {
           `Výmaz - účet i s údaji smažeš v Nastavení → Účet.`,
           `Oprava - profil upravíš kdykoliv v Nastavení.`,
           `Omezení zpracování, námitka proti zpracování na základě oprávněného zájmu a odvolání souhlasu - napiš na ${LEGAL_CONTACT}.`,
+          `Sdílení dat pro zlepšování AI vypneš stejně snadno, jako jsi ho zapnul: v Kine Clipperu v Nastavení → Účet → Kine AI a sdílení dat. Tamtéž tlačítkem Smazat moje sdílená data smažeš i to, co jsi už poslal. Bez appky stačí napsat na ${LEGAL_CONTACT}.`,
           `Stížnost u dozorového úřadu - v Česku Úřad pro ochranu osobních údajů (uoou.gov.cz), jinde úřad tvé země.`,
         ],
       },
@@ -948,7 +955,7 @@ export const PRIVACY: LegalDoc = {
       },
       {
         heading: `Děti`,
-        paragraphs: [`Kine není pro děti mladší 13 let. Když zjistíme, že účet patří někomu mladšímu, smažeme ho.`],
+        paragraphs: [`Kine není pro děti mladší 13 let. Když zjistíme, že účet patří někomu mladšímu, smažeme ho. Kine AI a sdílení dat pro zlepšování AI jsou jen pro lidi od 18 let.`],
       },
       {
         heading: `Zabezpečení`,
@@ -975,7 +982,9 @@ export const PRIVACY: LegalDoc = {
           `Phone and computer notifications (only if you turn them on): your device's address at your browser's push service (Google, Apple, Mozilla or Microsoft), language, browser type and what you want to be notified about. Notification content is encrypted - the push service can't read it. Turn them off in Settings → Notifications; we delete devices that cancel notifications.`,
           `Payments: handled by Stripe. We only see what you paid and when, your subscription status and your Stripe customer reference - we don't see card numbers. For tips, Super Thanks and channel memberships, the creator sees your name, the amount and your message; messages attached to tips and Super Thanks are public.`,
           `Technical data: IP address (for views - so numbers can't be inflated - and for security and abuse prevention), approximate country based on your IP address (only to show prices in the right currency, not stored), device and browser type, error reports (what went wrong, on which page, on what device) and settings stored in your browser (appearance, language, volume).`,
-          `Kine for PC and Kine Clipper: clips and recordings stay on your computer. Only what you upload (or automatic uploading, if you turn it on) and what is needed to connect the app to your account goes to Kine. The troubleshooting log stays with you - only you can send it.`,
+          `Kine for PC and Kine Clipper: clips and recordings stay on your computer. Subtitles from speech, voice recognition (including remembered voices) and editing without AI run only on your computer - none of that is sent anywhere. Only what you upload (or automatic uploading, if you turn it on), what is needed to connect the app to your account, and what the next two points describe - only if you turn it on yourself - goes to Kine. The troubleshooting log stays with you - only you can send it.`,
+          `Kine AI in Kine Clipper (only when you use it): to suggest an edit, the app sends Kine the transcript of speech from the clips you picked, with times and speaker labels, the clip names, the name of the game and downscaled still frames from those clips. Kine passes them to an AI provider, which suggests the cuts, and returns the plan to you. We do not store the content of the request - we only record that you used Kine AI, when, how many frames were sent and what it cost (for daily limits). The video itself is not sent; it is cut on your computer.`,
+          `Sharing data to improve the AI (voluntary, only if you turn it on in Kine Clipper): after an AI edit the app sends the cut plan from the AI, your changes to that plan, your rating (thumbs up or down and the reason), the transcript and names of the clips you picked, the name of the game, downscaled still frames from those clips and a downscaled copy of the finished video with sound. Such a video and transcript may contain what the people you play with said and what was on your screen - so turn sharing on only if those people agree. If you do not turn sharing on, you keep using Kine Clipper; only Kine AI is free solely for those who share (with a Clips Plus subscription you get it without sharing).`,
         ],
       },
       {
@@ -986,6 +995,8 @@ export const PRIVACY: LegalDoc = {
           `Security, protection against spam, fraud and abuse, moderation and the automated nudity check (legitimate interest and legal obligations).`,
           `Payments and accounting (performance of a contract and legal obligation).`,
           `Error reports, so we can fix problems (legitimate interest).`,
+          `Kine AI - the edit suggestion you asked for (performance of the contract).`,
+          `Improving the AI edit from shared samples: we evaluate what worked and what did not, tune the instructions and rules accordingly and train the operator's own models on them (your consent - you can withdraw it at any time). We do not use the samples for anything else.`,
           `We don't use your data for advertising and we don't sell it.`,
         ],
       },
@@ -996,6 +1007,7 @@ export const PRIVACY: LegalDoc = {
           `The supporters list (playkine.com/supporters) shows the Instagram usernames of people who wanted to be listed (and possibly a link to their Kine channel) - nothing else. If you don't want to be there, write to us and we'll remove the username.`,
           `Our providers who process data for us: Supabase (database, login, images), Cloudflare (storing and playing videos and streams, automatic captions, app downloads and bot protection at sign-up and login - Turnstile, which evaluates technical browser data for this), Vercel (running the website), Stripe (payments and creator payouts), GitHub (app downloads and updates) and Google (support email, when you write to us).`,
           `Browser push services (Google, Apple, Mozilla, Microsoft) deliver notifications to your devices if you turn them on - they only receive an encrypted message.`,
+          `The AI provider for Kine AI - Google (Gemini API) or Anthropic (Claude API), whichever is connected at the moment: it receives the transcript and frames of a single request only to answer it. We use a paid interface where, under the provider's terms, the content is not used to train the provider's own models. Samples shared to improve the AI are not passed to the AI provider or to anyone else: they are kept in private storage at Supabase and the operator downloads them to the operator's own secured computer, where the AI is trained on them.`,
           `Authorities only when the law requires it (for example reporting child abuse).`,
         ],
       },
@@ -1011,6 +1023,7 @@ export const PRIVACY: LegalDoc = {
           `Account data and your content for as long as you have an account. When you delete your account we delete them (and cancel your Stripe subscriptions); they disappear from backups within a few weeks.`,
           `Payment records for as long as accounting and tax laws require.`,
           `We delete the IP address stored with a view after 30 days (the view itself stays, without it, for channel statistics), error reports after 30 days and the IP addresses of sign-in attempts after 2 days.`,
+          `Samples shared to improve the AI until you delete them (Kine Clipper → Settings → Account → Kine AI and data sharing → Delete my shared data), for 3 years at most. After deletion they disappear from the server immediately and from the operator's copy at its next update, within 30 days at the latest. A single sample can no longer be taken out of a model that has already learned from it. The record that you used Kine AI (without content) is deleted after 12 months.`,
         ],
       },
       {
@@ -1020,6 +1033,7 @@ export const PRIVACY: LegalDoc = {
           `Erasure - delete your account together with its data in Settings → Account.`,
           `Rectification - edit your profile any time in Settings.`,
           `Restriction of processing, objection to processing based on legitimate interest and withdrawal of consent - write to ${LEGAL_CONTACT}.`,
+          `You turn data sharing for improving the AI off as easily as you turned it on: in Kine Clipper under Settings → Account → Kine AI and data sharing. The Delete my shared data button there also deletes what you have already sent. Without the app, just write to ${LEGAL_CONTACT}.`,
           `Complaint to a supervisory authority - in the Czech Republic the Office for Personal Data Protection (uoou.gov.cz), elsewhere the authority in your country.`,
         ],
       },
@@ -1031,7 +1045,7 @@ export const PRIVACY: LegalDoc = {
       },
       {
         heading: `Children`,
-        paragraphs: [`Kine is not for children under 13. If we find out that an account belongs to someone younger, we delete it.`],
+        paragraphs: [`Kine is not for children under 13. If we find out that an account belongs to someone younger, we delete it. Kine AI and data sharing for improving the AI are only for people aged 18 or over.`],
       },
       {
         heading: `Security`,

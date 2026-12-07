@@ -37,6 +37,12 @@ export async function POST(req: NextRequest) {
     supabaseServer.from('live_schedules').select('starts_at, title, game, created_at, updated_at').eq('owner_id', userId).maybeSingle(),
   ]);
 
+  // Kine AI (Kine Clipper): souhlas a vzorky, které hráč sdílel pro zlepšování AI. Bez migrace prázdné.
+  const [aiConsent, aiSamples] = await Promise.all([
+    supabaseServer.from('ai_consents').select('adult, share, version, updated_at').eq('user_id', userId).maybeSingle(),
+    supabaseServer.from('ai_samples').select('id, created_at, app_version, language, provider, rating, reasons, plan_ai, plan_final, clips, video_seconds').eq('user_id', userId).limit(2000),
+  ]);
+
   const exportData = {
     exported_at: new Date().toISOString(),
     account_email: userData.user.email,
@@ -52,6 +58,8 @@ export async function POST(req: NextRequest) {
     live_reminders: liveReminders.data ?? [],
     live_poll_votes: pollVotes.data ?? [],
     live_schedule: liveSchedule.data ?? null,
+    ai_consent: aiConsent.data ?? null,
+    ai_samples: aiSamples.data ?? [],
     push_devices: (pushDevices.data ?? []).map((d: { endpoint: string; lang: string; user_agent: string | null; created_at: string; last_ok_at: string | null }) => {
       let service = '';
       try {

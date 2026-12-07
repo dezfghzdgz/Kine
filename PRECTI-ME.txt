@@ -1,3 +1,67 @@
+KINE web: Kine AI, která vidí i obraz, sdílení dat pro zlepšování AI a upravené zásady
+(dodávka kine-0155-2026-12-07)
+==========================================================================================
+
+POSTUP (v tomhle pořadí)
+1. Rozbal kine-web-0155.zip a obsah přetáhni do GitHubu (Kine) - 17 souborů, Commit.
+2. Supabase -> SQL Editor -> New query -> vlož celý obsah supabase-migration-ai-data.sql -> Run.
+   (Tabulky pro souhlasy, počítadlo použití, vzorky a soukromé úložiště "ai-data". Jde pustit znovu.)
+3. Patří k tomu Kine Clipper 0.21.0 (kine-desktop-0.21.0.zip).
+   DOKUD NEUDĚLÁŠ KROK 4, nic se nemění: appka píše "Kine AI se připravuje" a nic neposílá.
+4. Klíč poskytovatele AI do Vercelu (návod níž). Teprve tím se Kine AI zapne.
+
+CO JE NOVÉ
+- Kine AI (app/api/desktop/ai-edit, lib/kineAi.ts): appka pošle přepis řeči a zmenšené snímky
+  z vybraných klipů, server je předá AI (Google Gemini nebo Anthropic Claude - podle klíče ve
+  Vercelu) a vrátí plán střihů. Video samo na server nejde. Obsah požadavku se neukládá, jen
+  počet použití (tabulka ai_requests) kvůli limitům a přehledu nákladů.
+- Kdo ji smí použít: zdarma ten, kdo v appce zapne sdílení dat; s Klipy Plus i bez sdílení.
+  Každý musí potvrdit věk 18+ (chtějí to podmínky Gemini API). Denní stropy: 5 na hráče zdarma,
+  30 s Klipy Plus, 300 celkem za všechny - pojistka, ať ti nikdo neudělá účet (jdou změnit).
+- Sdílení dat (app/api/desktop/ai-consent, ai-sample): dobrovolné, výchozí vypnuto. Kdo ho zapne,
+  po každém AI sestřihu pošle plán od AI, svoje úpravy, hodnocení, přepis, zmenšené snímky
+  a zmenšené video výsledku. Leží v soukromém úložišti. "Smazat moje sdílená data" v appce
+  smaže všechno hned; smazání účtu taky. Vzorky starší 3 let a záznamy o použití starší roku
+  maže noční úklid sám.
+- stahni-ai-data.mjs: skript, kterým si vzorky stáhneš ze serveru domů na svůj počítač
+  (a který z tvé kopie smaže to, co si hráči mezitím smazali). Návod je nahoře v tom souboru.
+- Zásady (lib/legal.ts): Ochrana osobních údajů popisuje Kine AI i sdílení dat (co se posílá,
+  proč, komu, jak dlouho, jak to vypnout a smazat, věk 18+); Podmínky mají větu o Kine AI.
+  Datum změny 7. 12. 2026. NEJSEM PRÁVNÍK - než to pustíš mezi lidi, dej zásady přečíst
+  někomu, kdo právu rozumí (hlavně část o hlasech spoluhráčů a o trénování).
+- Export údajů (Nastavení -> Účet) nově obsahuje i souhlas a sdílené vzorky.
+
+KLÍČ AI DO VERCELU (krok 4) - stačí JEDEN poskytovatel
+Doporučuju začít s Google Gemini (levnější, a do budoucna umí vzít i celé video se zvukem).
+Která AI stříhá líp, nevím - bez klíče jsem nemohl vyzkoušet ani jednu. Jsou připravené obě,
+přepneš je jednou proměnnou a porovnáš na stejných klipech.
+  a) Otevři aistudio.google.com a přihlas se účtem Google.
+  b) Vlevo "Get API key" (nebo "API keys") -> "Create API key" -> vyber nebo vytvoř projekt.
+     Klíč si zkopíruj (dlouhý řetězec). Nikomu ho neposílej, ani mně.
+  c) DŮLEŽITÉ: u projektu zapni placení ("Set up billing" / "Upgrade" - přidáš kartu).
+     Bez toho běžíš na bezplatné úrovni a tu podmínky Gemini API pro aplikace s uživateli
+     v EU nedovolují; navíc u bezplatné úrovně smí Google obsah použít ke zlepšování svých
+     služeb. Zásady slibují, že to tak není - takže placená úroveň je nutná.
+     Cena: řádově jednotky centů za jeden sestřih (60 zmenšených snímků + přepis).
+  d) Vercel -> projekt Kine -> Settings -> Environment Variables -> Add:
+       Key:   GEMINI_API_KEY      Value: (vlož klíč)      Environment: Production -> Save
+  e) Deployments -> u posledního nasazení tři tečky -> Redeploy.
+  f) V Kine Clipperu: Nastavení -> Účet -> Kine AI a sdílení dat. Místo "připravuje se" tam teď bude
+     kartička se souhlasem.
+Claude místo Gemini: klíč z platform.claude.com (API keys) do proměnné ANTHROPIC_API_KEY.
+Oba najednou: přidej KINE_AI_PROVIDER = gemini nebo claude. Jiný model: KINE_AI_MODEL.
+Stropy: KINE_AI_FREE_DAILY, KINE_AI_PLUS_DAILY, KINE_AI_GLOBAL_DAILY. Vše je i v .env.example.
+Vypnutí Kine AI: smaž klíč z Vercelu a dej Redeploy.
+
+ZKONTROLOVÁNO
+- tsc bez chyb, všechny testy (tests/*.test.mjs) prošly včetně nových kineAi a stahniAiData,
+  next build prošel.
+- NEZKOUŠENO: skutečné volání Gemini / Claude (nemám klíč) a skutečný Supabase (routy jsem
+  prošel jen překladem a čtením). První ostrý sestřih proto zkus sám a pošli mi, co se stalo.
+- V ZIPu nejsou žádné klíče ani osobní údaje.
+
+==========================================================================================
+
 KINE web: odhlášení na webu už neodhlásí Kine do PC a mobil, nové tlačítko "Odhlásit všechna
 zařízení" (dodávka kine-0154-2026-12-04)
 ==========================================================================================
