@@ -1,3 +1,59 @@
+KINE web: Kine AI Pro - Gemini zhlédne celé video i se zvukem (minuty s Klipy Plus)
+(dodávka kine-0157-2026-12-08 - navazuje na 0156, kterou už máš nahranou)
+==========================================================================================
+
+CO JE NOVÉ
+- Kine AI Pro (nová app/api/desktop/ai-watch, lib/kineAi.ts, lib/kineAiServer.ts):
+  Kine Clipper 0.23.0 udělá z každého klipu malou kopii (360p, 1 snímek za vteřinu, celý zvuk -
+  asi 1 MB na minutu) a pošle ji po kouscích (nejvýš 2 minuty) přes server Kine do Gemini.
+  Gemini vrátí, co se říká (doslova, kdo mluví), smích a křik a co se děje v obraze (a jak moc
+  je to zajímavé). Appka z toho udělá titulky - časy doladí podle řeči v počítači a hráče
+  pozná podle mikrofonu - a plán střihů pak napíše Kine AI z přepisu a popisu dění.
+  Stříhá se v počítači z původního videa. Kopie ani přepis se na serveru neukládají; uloží se
+  jen, kolik vteřin videa se zhlédlo (kvůli minutám).
+- Kdo ji smí: s Klipy Plus 60 minut videa za měsíc; bez Plus 5 minut celkem na vyzkoušení
+  (jen se zapnutým sdílením dat). Pojistka: 600 minut denně za všechny dohromady.
+  Všechna čísla jdou změnit ve Vercelu (níž).
+- "Popiš, jaké video chceš": hráč v appce napíše přání (třeba jen vtipné momenty, rychlé střihy)
+  a Kine AI, Kine AI Pro i vlastní AI se jím řídí. Server ho jen předá (nejvýš 600 znaků) -
+  nemůže změnit pravidla ani formát odpovědi.
+- Oprava pro Gemini 3 (lib/kineAi.ts, app/api/desktop/ai-edit): teplota zůstává výchozí 1,0
+  (Google píše, že nižší vede k zacyklení - dřív jsem posílal 0,4) a "přemýšlení" je omezené:
+  plán střihů "medium", sledování videa "low". Je to levnější a odpověď se vejde do 60 vteřin,
+  které server na odpověď má. Kdyby model omezení nebral, server to zkusí znovu bez něj.
+- Zásady (lib/legal.ts): odstavec o Kine AI Pro (co se posílá, komu - Google Gemini, že se nic
+  neukládá), Podmínky zmiňují minuty. Datum změny 8. 12. 2026. Pořád platí: dej je přečíst
+  někomu, kdo právu rozumí.
+
+POSTUP (v tomhle pořadí)
+1. Rozbal kine-web-0157.zip a obsah přetáhni do GitHubu (Kine) - 11 souborů, Commit.
+   (.env.example je jen vzor proměnných - když ho GitHub nevezme, nevadí.)
+2. Supabase -> SQL Editor -> New query -> vlož celý obsah supabase-migration-ai-pro.sql -> Run.
+   (Přidá dva sloupce do tabulky ai_requests. Jde pustit znovu. Bez ní jede Kine AI dál jako
+   dřív, jen se Kine AI Pro v appce nenabízí.)
+3. Nainstaluj Kine Clipper 0.23.0. GEMINI_API_KEY už ve Vercelu máš - nic dalšího není potřeba.
+4. Vyzkoušej na jednom krátkém klipu: AI sestřih -> tři tečky -> Kdo stříhá: "Kine AI Pro".
+   S Klipy Plus je vybraná sama (dokud si v appce nevybereš jinou).
+
+VOLITELNĚ VE VERCELU (Settings -> Environment Variables; po změně Deployments -> Redeploy)
+  KINE_AI_PRO_PLUS_MINUTES=60            minut videa za měsíc s Klipy Plus
+  KINE_AI_PRO_TRIAL_MINUTES=5            minut na vyzkoušení bez Plus (0 = bez vyzkoušení)
+  KINE_AI_PRO_GLOBAL_DAILY_MINUTES=600   strop za všechny dohromady za den (pojistka proti účtu)
+  KINE_AI_PRO_MODEL=gemini-3.5-flash     jiný model jen pro Pro (třeba levnější gemini-3.1-flash-lite)
+
+KOLIK TO STOJÍ (odhad podle ceníku Google k 8. 12. 2026, gemini-3.5-flash)
+- Minuta videa = asi 4 200 tokenů obrazu + 1 500 tokenů zvuku = cca 0,2 Kč; přepis a popis dění
+  na výstupu cca 0,2-0,5 Kč. Celkem zhruba 0,4-0,7 Kč za minutu videa.
+- Hráč s Plus, který vyčerpá 60 minut: zhruba 25-40 Kč za měsíc. Vyzkoušení (5 minut): cca 3 Kč.
+- Plán střihů stojí jako dřív (u Pro bez snímků, takže ještě o něco míň).
+
+CO JSEM NEMOHL VYZKOUŠET
+- Se skutečnou Gemini jsem to nezkoušel (nemám klíč): jak dobře přepíše češtinu, jak přesné
+  jsou její časy a jestli odpověď na 2minutový kousek přijde do 60 vteřin. Vyzkoušené je to
+  s napodobenou Gemini (server i appka). Když AI sestřih s Pro skončí chybou "AI teď
+  neodpověděla", podívej se do Vercelu -> Logs na /api/desktop/ai-watch a pošli mi, co tam je.
+- Migraci jsem pouštěl jen proti napodobené databázi.
+
 KINE web: Kine AI, která vidí i obraz, sdílení dat pro zlepšování AI a upravené zásady
 (dodávka kine-0156-2026-12-07 - nahrazuje dodávku 0155, kterou už nahrávat nemusíš)
 ==========================================================================================

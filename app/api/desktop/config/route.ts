@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { SITE_URL } from '@/lib/linkPreview';
 import { enforcedDesktopMinVersion } from '@/lib/desktopGate';
-import { kineAiConfig } from '@/lib/kineAi';
+import { kineAiConfig, kineAiWatchConfig } from '@/lib/kineAi';
 
 /**
  * Konfigurace pro appku Kine do PC (kine-desktop).
@@ -32,6 +32,8 @@ export async function GET() {
       minDesktopVersion: (await enforcedDesktopMinVersion()) ?? '0.1.0',
       // Je Kine AI zapojená (klíč poskytovatele AI ve Vercelu)? Appka ji podle toho nabízí nebo píše "připravuje se".
       kineAi: !!kineAiConfig(process.env),
+      // Kine AI Pro (video se zvukem) jde jen přes Gemini.
+      kineAiPro: !!kineAiWatchConfig(process.env),
     },
     {
       headers: { 'Access-Control-Allow-Origin': '*' },

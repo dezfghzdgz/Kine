@@ -1,13 +1,32 @@
 import { supabaseServer } from './supabaseServer';
 import { hasClipsPlus } from './plus';
-import { KINE_AI_CONSENT_VERSION, kineAiAccess, kineAiConfig, kineAiDayStart, kineAiLimits, type KineAiAccess, type KineAiConfig } from './kineAi';
+import {
+  KINE_AI_CONSENT_VERSION,
+  kineAiAccess,
+  kineAiAnswer,
+  kineAiConfig,
+  kineAiDayStart,
+  kineAiHttp,
+  kineAiLimits,
+  kineAiMonthStart,
+  kineAiProAccess,
+  kineAiProLimits,
+  kineAiWatchConfig,
+  type KineAiAccess,
+  type KineAiConfig,
+  type KineAiPart,
+  type KineAiProAccess,
+  type KineAiThinking,
+} from './kineAi';
 
 /**
  * Serverová část Kine AI a sběru vzorků (routy app/api/desktop/ai-*). Čistá logika je
  * v lib/kineAi.ts; tady jsou dotazy do databáze a úložiště.
  *
  * Tabulky a úložiště zakládá supabase-migration-ai-data.sql. Dokud migrace neproběhla,
- * všechno se chová, jako by Kine AI nebyla nastavená (appka ji nenabízí).
+ * všechno se chová, jako by Kine AI nebyla nastavená (appka ji nenabízí). Kine AI Pro (minuty
+ * videa) potřebuje navíc supabase-migration-ai-pro.sql (sloupce kind a seconds v ai_requests);
+ * bez ní běží Kine AI dál jako dřív a Pro se nenabízí.
  */
 
 export const AI_BUCKET = 'ai-data';
@@ -37,16 +56,53 @@ export async function saveConsent(userId: string, next: { adult: boolean; share:
   return !error;
 }
 
-export type KineAiState = { consent: AiConsent; ready: boolean; plus: boolean; config: KineAiConfig | null; access: KineAiAccess };
+export type KineAiState = {
+  consent: AiConsent;
+  ready: boolean;
+  plus: boolean;
+  config: KineAiConfig | null;
+  access: KineAiAccess;
+  /** Kine AI Pro: model pro video (jen Gemini) a minuty. */
+  proConfig: KineAiConfig | null;
+  pro: KineAiProAccess;
+};
 
-/** Všechno, podle čeho se rozhoduje, jestli hráč smí Kine AI použít (souhlas, plán, dnešní počty). */
+/**
+ * Kolik sestřihů (plánů) dnes: řádky ai_requests druhu "edit". Bez migrace ai-pro sloupec kind
+ * není - pak se počítá všechno jako dřív (kousky Pro bez migrace stejně vzniknout nemůžou).
+ */
+async function countEdits(userId: string | null, since: string): Promise<{ count: number; error: boolean }> {
+  const query = () => {
+    const q = supabaseServer.from('ai_requests').select('id', { count: 'exact', head: true }).gte('created_at', since);
+    return userId ? q.eq('user_id', userId) : q;
+  };
+  const withKind = await query().eq('kind', 'edit');
+  if (!withKind.error) return { count: withKind.count ?? 0, error: false };
+  const plain = await query();
+  return { count: plain.count ?? 0, error: !!plain.error };
+}
+
+/** Součet vteřin videa, které Gemini zhlédla (kousky Pro); `ready: false` = migrace ai-pro neproběhla. */
+async function watchedSeconds(filter: { userId?: string; since?: string }): Promise<{ seconds: number; ready: boolean }> {
+  let q = supabaseServer.from('ai_requests').select('seconds').eq('kind', 'watch').limit(20000);
+  if (filter.userId) q = q.eq('user_id', filter.userId);
+  if (filter.since) q = q.gte('created_at', filter.since);
+  const { data, error } = await q;
+  if (error) return { seconds: 0, ready: false };
+  return { seconds: ((data ?? []) as { seconds?: number | null }[]).reduce((sum, r) => sum + (Number(r.seconds) || 0), 0), ready: true };
+}
+
+/** Všechno, podle čeho se rozhoduje, jestli hráč smí Kine AI (a Pro) použít: souhlas, plán, dnešní počty, minuty. */
 export async function kineAiState(userId: string): Promise<KineAiState> {
   const since = kineAiDayStart();
-  const [consent, profile, mine, all] = await Promise.all([
+  const [consent, profile, mine, all, month, trial, today] = await Promise.all([
     loadConsent(userId),
     supabaseServer.from('profiles').select('plan, plan_until').eq('id', userId).maybeSingle(),
-    supabaseServer.from('ai_requests').select('id', { count: 'exact', head: true }).eq('user_id', userId).gte('created_at', since),
-    supabaseServer.from('ai_requests').select('id', { count: 'exact', head: true }).gte('created_at', since),
+    countEdits(userId, since),
+    countEdits(null, since),
+    watchedSeconds({ userId, since: kineAiMonthStart() }),
+    watchedSeconds({ userId }),
+    watchedSeconds({ since }),
   ]);
   const p = profile.data as { plan?: string | null; plan_until?: string | null } | null;
   const plus = hasClipsPlus(p?.plan, p?.plan_until);
@@ -57,11 +113,22 @@ export async function kineAiState(userId: string): Promise<KineAiState> {
     adult: consent.adult,
     share: consent.share,
     plus,
-    usedToday: mine.count ?? 0,
-    globalToday: all.count ?? 0,
+    usedToday: mine.count,
+    globalToday: all.count,
     limits: kineAiLimits(process.env),
   });
-  return { consent: { adult: consent.adult, share: consent.share, version: consent.version }, ready, plus, config, access };
+  const proConfig = ready && month.ready ? kineAiWatchConfig(process.env) : null;
+  const pro = kineAiProAccess({
+    configured: !!proConfig,
+    adult: consent.adult,
+    share: consent.share,
+    plus,
+    monthSeconds: month.seconds,
+    trialSeconds: trial.seconds,
+    globalTodaySeconds: today.seconds,
+    limits: kineAiProLimits(process.env),
+  });
+  return { consent: { adult: consent.adult, share: consent.share, version: consent.version }, ready, plus, config, access, proConfig, pro };
 }
 
 /** Co o Kine AI smí vědět appka (žádné klíče, jen stav). */
@@ -73,7 +140,56 @@ export function publicState(s: KineAiState) {
     currentVersion: KINE_AI_CONSENT_VERSION,
     plus: s.plus,
     kineAi: { configured: !!s.config, allowed: s.access.allowed, reason: s.access.reason, limit: s.access.limit, used: s.access.used },
+    pro: { configured: !!s.proConfig, allowed: s.pro.allowed, reason: s.pro.reason, limitMinutes: s.pro.limitMinutes, usedMinutes: s.pro.usedMinutes, trial: s.pro.trial },
   };
+}
+
+/**
+ * Zápis pokusu do ai_requests (dřív, než se zavolá AI - souběžné požadavky tak strop neobejdou).
+ * Bez migrace ai-pro sloupce kind a seconds nejsou: sestřih se pak zapíše bez nich, kousek Pro ne.
+ */
+export async function startAiRequest(row: { user_id: string; provider: string; model: string; frames?: number; kind: 'edit' | 'watch'; seconds?: number }): Promise<number | null> {
+  const full = await supabaseServer.from('ai_requests').insert({ ...row, frames: row.frames ?? 0, seconds: row.seconds ?? 0, ok: false }).select('id').single();
+  if (!full.error && full.data) return (full.data as { id: number }).id;
+  if (row.kind === 'watch') return null;
+  const { kind: _kind, seconds: _seconds, ...old } = row;
+  const plain = await supabaseServer.from('ai_requests').insert({ ...old, frames: row.frames ?? 0, ok: false }).select('id').single();
+  return plain.error || !plain.data ? null : (plain.data as { id: number }).id;
+}
+
+export type KineAiCall = { ok: true; text: string; inputTokens: number; outputTokens: number } | { ok: false };
+
+/**
+ * Jedno volání poskytovatele AI. Když Gemini odmítne nastavení přemýšlení (starší model ho
+ * nezná - HTTP 400 se zmínkou o thinking), zkusí to ještě jednou bez něj. Do protokolu jde jen
+ * stav a začátek hlášky poskytovatele - žádný obsah požadavku, žádný klíč.
+ */
+export async function callKineAi(cfg: KineAiConfig, prompt: { system: string; parts: KineAiPart[] }, opts: { thinking?: KineAiThinking; maxOutputTokens?: number; timeoutMs: number }): Promise<KineAiCall> {
+  const started = Date.now();
+  let thinking = opts.thinking ?? null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const http = kineAiHttp(cfg, prompt, { thinking, maxOutputTokens: opts.maxOutputTokens });
+    try {
+      const left = opts.timeoutMs - (Date.now() - started);
+      if (left < 3000) return { ok: false };
+      const res = await fetch(http.url, { method: 'POST', headers: http.headers, body: http.body, cache: 'no-store', signal: AbortSignal.timeout(left) });
+      if (!res.ok) {
+        const detail = (await res.text().catch(() => '')).slice(0, 300);
+        console.error(`kine-ai: ${cfg.provider} ${cfg.model} -> HTTP ${res.status} ${detail}`);
+        if (res.status === 400 && thinking && /thinking/i.test(detail)) {
+          thinking = null;
+          continue;
+        }
+        return { ok: false };
+      }
+      const answer = kineAiAnswer(cfg.provider, await res.json().catch(() => null));
+      return { ok: true, ...answer };
+    } catch (e) {
+      console.error(`kine-ai: ${cfg.provider} ${cfg.model} -> ${(e as Error).name}`);
+      return { ok: false };
+    }
+  }
+  return { ok: false };
 }
 
 /**

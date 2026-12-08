@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { allowRequest, tooManyRequests } from '@/lib/rateLimit';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { outdatedAppResponse } from '@/lib/desktopGate';
-import { KINE_AI_MAX_BODY_BYTES, kineAiAnswer, kineAiHttp, kineAiPrompt, parseKinePlan, sanitizeKineAiRequest } from '@/lib/kineAi';
-import { desktopUserId, kineAiState } from '@/lib/kineAiServer';
+import { KINE_AI_MAX_BODY_BYTES, kineAiPrompt, parseKinePlan, sanitizeKineAiRequest } from '@/lib/kineAi';
+import { callKineAi, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
 
 export const dynamic = 'force-dynamic';
 /** AI s desítkami snímků odpovídá i půl minuty. */
@@ -13,14 +13,16 @@ const noStore = { 'Cache-Control': 'no-store' };
 const fail = (status: number, code: string, error: string, extra: Record<string, unknown> = {}) => NextResponse.json({ error, code, ...extra }, { status, headers: noStore });
 
 /**
- * Kine AI: plán střihů z přepisu řeči a zmenšených snímků (appka Kine Clipper).
+ * Kine AI: plán střihů z přepisu řeči a zmenšených snímků (appka Kine Clipper). U Kine AI Pro
+ * přijde místo snímků přepis a popis dění od Gemini (/api/desktop/ai-watch) - jen text.
+ * Volitelně s přáním hráče ("rychlé střihy, přibliž na killy...").
  *
  * Tohle stojí peníze (volá placené API poskytovatele AI), proto: jen přihlášený hráč, jen
  * aktuální appka, jen s potvrzeným věkem a buď se sdílením dat, nebo s Klipy Plus, denní strop
  * na hráče i celkový (lib/kineAi.ts). Každý pokus se zapíše do ai_requests dřív, než se zavolá
  * AI - souběžné požadavky tak strop neobejdou.
  *
- * Obsah požadavku (přepis, snímky) se tady neukládá - jen počet snímků a spotřeba.
+ * Obsah požadavku (přepis, snímky, přání) se tady neukládá - jen počet snímků a spotřeba.
  */
 export async function POST(req: NextRequest) {
   const userId = await desktopUserId(req);
@@ -51,28 +53,14 @@ export async function POST(req: NextRequest) {
   const frames = request.clips.reduce((sum, c) => sum + c.frames.length, 0);
 
   const cfg = state.config;
-  const started = await supabaseServer.from('ai_requests').insert({ user_id: userId, provider: cfg.provider, model: cfg.model, frames, ok: false }).select('id').single();
-  if (started.error || !started.data) return fail(503, 'not-ready', 'Kine AI ještě není připravená.');
-  const requestId = (started.data as { id: number }).id;
+  const requestId = await startAiRequest({ user_id: userId, provider: cfg.provider, model: cfg.model, frames, kind: 'edit' });
+  if (requestId === null) return fail(503, 'not-ready', 'Kine AI ještě není připravená.');
 
-  // Když AI vůbec neodpoví (výpadek, přetížení), pokus se hráči do denního stropu nepočítá - nic nestál.
-  const forget = async () => {
+  // Výběr momentů chce trochu přemýšlení, ale ne nejvyšší (pomalejší a dražší) - "medium".
+  const answer = await callKineAi(cfg, kineAiPrompt(request), { thinking: 'medium', timeoutMs: 52_000 });
+  if (!answer.ok) {
+    // Když AI vůbec neodpoví (výpadek, přetížení), pokus se hráči do denního stropu nepočítá - nic nestál.
     await supabaseServer.from('ai_requests').delete().eq('id', requestId);
-  };
-  const http = kineAiHttp(cfg, kineAiPrompt(request));
-  let answer: { text: string; inputTokens: number; outputTokens: number } | null = null;
-  try {
-    const res = await fetch(http.url, { method: 'POST', headers: http.headers, body: http.body, cache: 'no-store', signal: AbortSignal.timeout(52_000) });
-    if (!res.ok) {
-      // Do protokolu jen stav a začátek hlášky poskytovatele - žádný obsah požadavku, žádný klíč.
-      console.error(`kine-ai: ${cfg.provider} ${cfg.model} -> HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`);
-      await forget();
-      return fail(502, 'ai-failed', 'AI teď neodpověděla. Zkus to za chvíli.');
-    }
-    answer = kineAiAnswer(cfg.provider, await res.json().catch(() => null));
-  } catch (e) {
-    console.error(`kine-ai: ${cfg.provider} ${cfg.model} -> ${(e as Error).name}`);
-    await forget();
     return fail(502, 'ai-failed', 'AI teď neodpověděla. Zkus to za chvíli.');
   }
   const plan = parseKinePlan(answer.text, request);
