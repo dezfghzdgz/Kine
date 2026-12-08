@@ -4,15 +4,15 @@ import {
   KINE_AI_CONSENT_VERSION,
   kineAiAccess,
   kineAiAnswer,
-  kineAiConfig,
+  kineAiChains,
   kineAiDayStart,
   kineAiHttp,
   kineAiLimits,
   kineAiMonthStart,
   kineAiProAccess,
   kineAiProLimits,
-  kineAiWatchConfig,
   type KineAiAccess,
+  type KineAiChains,
   type KineAiConfig,
   type KineAiPart,
   type KineAiProAccess,
@@ -60,12 +60,17 @@ export type KineAiState = {
   consent: AiConsent;
   ready: boolean;
   plus: boolean;
+  /** První AI, která píše plán (null = Kine AI není nastavená). */
   config: KineAiConfig | null;
   access: KineAiAccess;
-  /** Kine AI Pro: model pro video (jen Gemini) a minuty. */
+  /** Kine AI Pro: první AI, která zhlédne video (Gemini / OpenRouter), a minuty. */
   proConfig: KineAiConfig | null;
   pro: KineAiProAccess;
+  /** Kdo co dělá a zálohy (KINE_AI_PLAN, KINE_AI_WATCH, KINE_AI_SECOND). */
+  chains: KineAiChains;
 };
+
+let skippedLogged = '';
 
 /**
  * Kolik sestřihů (plánů) dnes: řádky ai_requests druhu "edit". Bez migrace ai-pro sloupec kind
@@ -107,7 +112,13 @@ export async function kineAiState(userId: string): Promise<KineAiState> {
   const p = profile.data as { plan?: string | null; plan_until?: string | null } | null;
   const plus = hasClipsPlus(p?.plan, p?.plan_until);
   const ready = consent.ready && !mine.error && !all.error;
-  const config = ready ? kineAiConfig(process.env) : null;
+  const chains = kineAiChains(process.env);
+  // Překlep v proměnných se řekne v protokolu (jednou za běh serveru, bez klíčů).
+  if (chains.skipped.length > 0 && chains.skipped.join('|') !== skippedLogged) {
+    skippedLogged = chains.skipped.join('|');
+    console.warn(`kine-ai: přeskočeno v nastavení: ${chains.skipped.join('; ')}`);
+  }
+  const config = ready ? chains.plan[0] ?? null : null;
   const access = kineAiAccess({
     configured: !!config,
     adult: consent.adult,
@@ -117,7 +128,7 @@ export async function kineAiState(userId: string): Promise<KineAiState> {
     globalToday: all.count,
     limits: kineAiLimits(process.env),
   });
-  const proConfig = ready && month.ready ? kineAiWatchConfig(process.env) : null;
+  const proConfig = ready && month.ready ? chains.watch[0] ?? null : null;
   const pro = kineAiProAccess({
     configured: !!proConfig,
     adult: consent.adult,
@@ -128,7 +139,7 @@ export async function kineAiState(userId: string): Promise<KineAiState> {
     globalTodaySeconds: today.seconds,
     limits: kineAiProLimits(process.env),
   });
-  return { consent: { adult: consent.adult, share: consent.share, version: consent.version }, ready, plus, config, access, proConfig, pro };
+  return { consent: { adult: consent.adult, share: consent.share, version: consent.version }, ready, plus, config, access, proConfig, pro, chains };
 }
 
 /** Co o Kine AI smí vědět appka (žádné klíče, jen stav). */
@@ -157,18 +168,24 @@ export async function startAiRequest(row: { user_id: string; provider: string; m
   return plain.error || !plain.data ? null : (plain.data as { id: number }).id;
 }
 
-export type KineAiCall = { ok: true; text: string; inputTokens: number; outputTokens: number } | { ok: false };
+export type KineAiCall = { ok: true; text: string; inputTokens: number; outputTokens: number } | { ok: false; status?: number };
 
 /**
- * Jedno volání poskytovatele AI. Když Gemini odmítne nastavení přemýšlení (starší model ho
- * nezná - HTTP 400 se zmínkou o thinking), zkusí to ještě jednou bez něj. Do protokolu jde jen
+ * Jedno volání poskytovatele AI. Když model odmítne nastavení přemýšlení (starší model ho nezná -
+ * HTTP 400 se zmínkou o thinking / reasoning), zkusí to ještě jednou bez něj. Do protokolu jde jen
  * stav a začátek hlášky poskytovatele - žádný obsah požadavku, žádný klíč.
  */
 export async function callKineAi(cfg: KineAiConfig, prompt: { system: string; parts: KineAiPart[] }, opts: { thinking?: KineAiThinking; maxOutputTokens?: number; timeoutMs: number }): Promise<KineAiCall> {
   const started = Date.now();
   let thinking = opts.thinking ?? null;
   for (let attempt = 0; attempt < 2; attempt++) {
-    const http = kineAiHttp(cfg, prompt, { thinking, maxOutputTokens: opts.maxOutputTokens });
+    let http: ReturnType<typeof kineAiHttp>;
+    try {
+      http = kineAiHttp(cfg, prompt, { thinking, maxOutputTokens: opts.maxOutputTokens });
+    } catch (e) {
+      console.error(`kine-ai: ${cfg.provider} ${cfg.model} -> ${(e as Error).message}`);
+      return { ok: false };
+    }
     try {
       const left = opts.timeoutMs - (Date.now() - started);
       if (left < 3000) return { ok: false };
@@ -176,11 +193,11 @@ export async function callKineAi(cfg: KineAiConfig, prompt: { system: string; pa
       if (!res.ok) {
         const detail = (await res.text().catch(() => '')).slice(0, 300);
         console.error(`kine-ai: ${cfg.provider} ${cfg.model} -> HTTP ${res.status} ${detail}`);
-        if (res.status === 400 && thinking && /thinking/i.test(detail)) {
+        if (res.status === 400 && thinking && /thinking|reasoning/i.test(detail)) {
           thinking = null;
           continue;
         }
-        return { ok: false };
+        return { ok: false, status: res.status };
       }
       const answer = kineAiAnswer(cfg.provider, await res.json().catch(() => null));
       return { ok: true, ...answer };
@@ -190,6 +207,38 @@ export async function callKineAi(cfg: KineAiConfig, prompt: { system: string; pa
     }
   }
   return { ok: false };
+}
+
+export type KineAiChainCall<T> = { ok: true; value: T; cfg: KineAiConfig; inputTokens: number; outputTokens: number; tried: number } | { ok: false; tried: number; inputTokens: number; outputTokens: number };
+
+/**
+ * Řetěz se zálohou: zkusí první AI; když neodpoví, nebo odpoví nepoužitelně (`accept` vrátí
+ * null), zkusí další - dokud zbývá čas do `deadline`. První pokus nechá dalším aspoň 15 s.
+ * Spotřeba se sčítá ze všech pokusů (i nepovedené něco stály).
+ */
+export async function callKineAiChain<T>(
+  chain: readonly KineAiConfig[],
+  prompt: { system: string; parts: KineAiPart[] },
+  opts: { thinking?: KineAiThinking; maxOutputTokens?: number; deadline: number; accept: (text: string) => T | null }
+): Promise<KineAiChainCall<T>> {
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let tried = 0;
+  for (let i = 0; i < chain.length; i++) {
+    const left = opts.deadline - Date.now();
+    if (left < 8000) break;
+    const reserve = i < chain.length - 1 ? 15_000 : 0;
+    const timeoutMs = Math.max(Math.min(left, 25_000), left - reserve);
+    tried++;
+    const answer = await callKineAi(chain[i], prompt, { thinking: opts.thinking, maxOutputTokens: opts.maxOutputTokens, timeoutMs });
+    if (!answer.ok) continue;
+    inputTokens += answer.inputTokens;
+    outputTokens += answer.outputTokens;
+    const value = opts.accept(answer.text);
+    if (value !== null) return { ok: true, value, cfg: chain[i], inputTokens, outputTokens, tried };
+    console.error(`kine-ai: ${chain[i].provider} ${chain[i].model} -> unusable answer`);
+  }
+  return { ok: false, tried, inputTokens, outputTokens };
 }
 
 /**

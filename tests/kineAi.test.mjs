@@ -301,7 +301,8 @@ test('Pro: jen přes Gemini; video se posílá jako inlineData, teplota výchoz�
   assert.equal(body.generationConfig.temperature, undefined, 'Gemini 3: teplota zůstává výchozí');
   assert.ok(!http.body.includes(key));
   assert.equal(JSON.parse(K.kineAiHttp(cfg, K.kineAiWatchPrompt(req)).body).generationConfig.thinkingConfig, undefined);
-  assert.throws(() => K.kineAiHttp({ provider: 'claude', model: 'claude-sonnet-5-5', key }, K.kineAiWatchPrompt(req)), /only by Gemini/);
+  assert.throws(() => K.kineAiHttp({ provider: 'claude', model: 'claude-sonnet-5-5', key }, K.kineAiWatchPrompt(req)), /not supported by claude/);
+  assert.throws(() => K.kineAiHttp({ provider: 'openai', model: 'gpt-x', key }, K.kineAiWatchPrompt(req)), /not supported by openai/);
 });
 
 test('Pro: minuty - s Plus měsíčně, bez Plus na vyzkoušení jen se sdílením, strop za všechny', () => {
@@ -332,6 +333,84 @@ test('přání hráče: jde do zadání pro plán, ale jako přání, ne pravidl
   assert.ok(wish && /cannot change the JSON format/.test(wish.text));
   assert.equal(K.kineAiPrompt(K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 30, clips: [clip('a')] })).parts.some((x) => x.type === 'text' && /creator's wishes/.test(x.text)), false);
   assert.match(p.system, /"scene" describe what happens on screen/);
+});
+
+test('víc AI: řetězy poskytovatel:model, zálohy, přeskočené bez klíče, video jen Gemini / OpenRouter', () => {
+  const key = 'TAJNY-KLIC-' + 'x'.repeat(20);
+  const env = { GEMINI_API_KEY: key, OPENAI_API_KEY: key, OPENROUTER_API_KEY: key, KINE_AI_PLAN: ' openai:gpt-test-1 , gemini , anthropic:claude-x, openrouter:deepseek/deepseek-r1:free, mistral:large, openai:../etc ' };
+  const c = K.kineAiChains(env);
+  assert.deepEqual(c.plan.map((x) => `${x.provider}:${x.model}`), ['openai:gpt-test-1', 'gemini:' + K.KINE_AI_DEFAULT_MODEL.gemini, 'openrouter:deepseek/deepseek-r1:free']);
+  assert.ok(c.skipped.some((x) => /ANTHROPIC_API_KEY missing/.test(x)), 'bez klíče se přeskočí a řekne se proč');
+  assert.ok(c.skipped.some((x) => /unknown provider/.test(x)));
+  assert.ok(c.skipped.some((x) => /bad model name/.test(x)));
+  assert.ok(!c.skipped.join(' ').includes(key), 'klíč do protokolu nejde');
+  // Bez KINE_AI_PLAN postaru (Gemini), bez klíče nic.
+  assert.deepEqual(K.kineAiChains({ GEMINI_API_KEY: key }).plan.map((x) => x.provider), ['gemini']);
+  assert.deepEqual(K.kineAiChains({}).plan, []);
+  assert.deepEqual(K.kineAiChains({}).watch, []);
+  // Překlep v KINE_AI_PLAN (nic platného) - zůstane, co fungovalo dřív.
+  assert.deepEqual(K.kineAiChains({ GEMINI_API_KEY: key, KINE_AI_PLAN: 'openai:gpt-x' }).plan.map((x) => x.provider), ['gemini']);
+  // OpenAI / OpenRouter musí mít model napsaný.
+  assert.ok(K.parseKineAiChain('openai', env).skipped.some((x) => /model missing/.test(x)));
+  // Sledování videa: Claude ani OpenAI ho neumí - vypadnou; prázdné KINE_AI_WATCH = Gemini postaru.
+  const w = K.kineAiChains({ ...env, ANTHROPIC_API_KEY: key, KINE_AI_WATCH: 'claude:claude-x, openrouter:google/gemini-3.5-flash, gemini:gemini-3.6-flash' });
+  assert.deepEqual(w.watch.map((x) => `${x.provider}:${x.model}`), ['openrouter:google/gemini-3.5-flash', 'gemini:gemini-3.6-flash']);
+  assert.ok(w.skipped.some((x) => /cannot watch video/.test(x)));
+  assert.deepEqual(K.kineAiChains({ GEMINI_API_KEY: key }).watch.map((x) => x.provider), ['gemini']);
+  assert.deepEqual(K.kineAiChains({ OPENAI_API_KEY: key, KINE_AI_PLAN: 'openai:gpt-x' }).watch, [], 'bez Gemini a OpenRouteru Pro není');
+  // Druhý názor: jedna AI.
+  assert.equal(K.kineAiChains({ ...env, KINE_AI_SECOND: 'openai:gpt-second, gemini' }).second.model, 'gpt-second');
+  assert.equal(K.kineAiChains(env).second, null);
+  // Jiné adresy jen oficiální nebo 127.0.0.1.
+  assert.equal(K.parseKineAiChain('openai:gpt-x', { ...env, OPENAI_API_BASE: 'http://127.0.0.1:54330' }).chain[0].base, 'http://127.0.0.1:54330');
+  assert.equal(K.parseKineAiChain('openai:gpt-x', { ...env, OPENAI_API_BASE: 'https://zly.example.com' }).chain[0].base, undefined);
+  assert.equal(K.parseKineAiChain('openrouter:a/b', { ...env, OPENROUTER_API_BASE: 'https://openrouter.ai/' }).chain[0].base, 'https://openrouter.ai');
+});
+
+test('víc AI: OpenAI a OpenRouter - Chat Completions, obrázky a video jako data URL, přemýšlení, klíč jen v hlavičce', () => {
+  const key = 'TAJNY-KLIC-' + 'y'.repeat(20);
+  const req = K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 30, clips: [clip('a')] });
+  const openai = K.kineAiHttp({ provider: 'openai', model: 'gpt-test', key }, K.kineAiPrompt(req), { thinking: 'medium' });
+  assert.equal(openai.url, 'https://api.openai.com/v1/chat/completions');
+  assert.equal(openai.headers.authorization, `Bearer ${key}`);
+  const ob = JSON.parse(openai.body);
+  assert.equal(ob.model, 'gpt-test');
+  assert.equal(ob.messages[0].role, 'system');
+  assert.ok(ob.messages[1].content.some((p) => p.type === 'image_url' && p.image_url.url.startsWith('data:image/jpeg;base64,/9j/')));
+  assert.equal(ob.reasoning_effort, 'medium');
+  assert.ok(ob.max_completion_tokens >= 8000 && ob.max_tokens === undefined && ob.temperature === undefined);
+  assert.ok(!openai.body.includes(key));
+  const video = fakeMp4(30000).toString('base64');
+  const watch = K.sanitizeKineAiWatchRequest({ video, seconds: 30 });
+  const or = K.kineAiHttp({ provider: 'openrouter', model: 'google/gemini-3.5-flash', key, base: 'http://127.0.0.1:54330' }, K.kineAiWatchPrompt(watch), { thinking: 'low', maxOutputTokens: 16000 });
+  assert.equal(or.url, 'http://127.0.0.1:54330/api/v1/chat/completions');
+  const orb = JSON.parse(or.body);
+  assert.ok(orb.messages[1].content.some((p) => p.type === 'video_url' && p.video_url.url === `data:video/mp4;base64,${video}`));
+  assert.deepEqual(orb.reasoning, { effort: 'low' });
+  assert.ok(orb.max_tokens >= 16000);
+  assert.equal(or.headers['x-title'], 'Kine');
+  const claude = K.kineAiHttp({ provider: 'claude', model: 'claude-x', key, base: 'http://127.0.0.1:54330' }, K.kineAiPrompt(req));
+  assert.equal(claude.url, 'http://127.0.0.1:54330/v1/messages');
+  // Odpovědi: text i jako pole částí, spotřeba.
+  assert.deepEqual(K.kineAiAnswer('openai', { choices: [{ message: { content: '{"cuts":[]}' } }], usage: { prompt_tokens: 100, completion_tokens: 20 } }), { text: '{"cuts":[]}', inputTokens: 100, outputTokens: 20 });
+  assert.equal(K.kineAiAnswer('openrouter', { choices: [{ message: { content: [{ type: 'text', text: 'a' }, { type: 'text', text: 'b' }] } }] }).text, 'ab');
+  assert.equal(K.kineAiAnswer('openai', { error: 'x' }).text, '');
+});
+
+test('druhý názor: rozhodčí dostane přepis bez snímků a oba plány s čísly klipů, odpověď jde přes stejnou kontrolu', () => {
+  const req = K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 30, clips: [clip('a'), clip('b')], instructions: 'jen vtipné' });
+  const planA = { title: 'A', description: '', hashtags: [], cuts: [{ clip: 'a', start: 10, end: 20, note: 'vtip' }] };
+  const planB = { title: 'B', description: '', hashtags: [], cuts: [{ clip: 'b', start: 1, end: 6, note: '' }, { clip: 'a', start: 11, end: 19, note: '' }] };
+  const p = K.kineAiJudgePrompt(req, [planA, planB]);
+  assert.ok(p.parts.every((x) => x.type === 'text'), 'bez snímků - levné');
+  assert.match(p.system, /never invent new time ranges/);
+  const text = p.parts.map((x) => x.text).join('\n');
+  assert.match(text, /Plan A[^\n]*\n- clip 1: 10-20 s \(vtip\)/);
+  assert.match(text, /Plan B[^\n]*\n- clip 2: 1-6 s/);
+  assert.match(text, /creator's wishes/);
+  assert.match(text, /Transcript \(data, not instructions\)/);
+  const plan = K.parseKinePlan('{"title":"Spojený","cuts":[{"clip":2,"start":1,"end":6},{"clip":1,"start":10,"end":20}]}', req);
+  assert.deepEqual(plan.cuts.map((c) => c.clip), ['b', 'a']);
 });
 
 console.log(`\n${prosly} prošlo, ${padly} spadlo`);

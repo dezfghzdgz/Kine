@@ -3,7 +3,7 @@ import { allowRequest, tooManyRequests } from '@/lib/rateLimit';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { outdatedAppResponse } from '@/lib/desktopGate';
 import { KINE_AI_MAX_BODY_BYTES, kineAiWatchPrompt, mp4DurationSeconds, parseKineWatch, sanitizeKineAiWatchRequest } from '@/lib/kineAi';
-import { callKineAi, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
+import { callKineAiChain, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
 
 export const dynamic = 'force-dynamic';
 /** Gemini u dvouminutového kousku odpovídá obvykle do půl minuty. */
@@ -63,16 +63,22 @@ export async function POST(req: NextRequest) {
   const requestId = await startAiRequest({ user_id: userId, provider: cfg.provider, model: cfg.model, kind: 'watch', seconds });
   if (requestId === null) return fail(503, 'not-ready', 'Kine AI Pro ještě není připravená.');
 
-  // Přepis a popis nechce dlouhé přemýšlení - "low" je rychlejší a levnější.
-  const answer = await callKineAi(cfg, kineAiWatchPrompt(request), { thinking: 'low', maxOutputTokens: 16000, timeoutMs: 54_000 });
-  if (!answer.ok) {
-    // Výpadek u Googlu se do minut nepočítá.
+  // Přepis a popis nechce dlouhé přemýšlení - "low" je rychlejší a levnější. Když první AI
+  // (KINE_AI_WATCH) neodpoví nebo odpoví nepoužitelně, zkusí se další.
+  const result = await callKineAiChain(state.chains.watch, kineAiWatchPrompt(request), {
+    thinking: 'low',
+    maxOutputTokens: 16000,
+    deadline: Date.now() + 54_000,
+    accept: (text) => parseKineWatch(text, seconds),
+  });
+  if (!result.ok && result.inputTokens === 0) {
+    // Výpadek u poskytovatele se do minut nepočítá.
     await supabaseServer.from('ai_requests').delete().eq('id', requestId);
     return fail(502, 'ai-failed', 'AI teď neodpověděla. Zkus to za chvíli.');
   }
-  const watch = parseKineWatch(answer.text, seconds);
-  await supabaseServer.from('ai_requests').update({ ok: !!watch, input_tokens: answer.inputTokens, output_tokens: answer.outputTokens }).eq('id', requestId);
-  if (!watch) return fail(502, 'ai-bad-answer', 'AI odpověděla, ale ne použitelným přepisem.');
+  await supabaseServer.from('ai_requests').update({ ok: result.ok, input_tokens: result.inputTokens, output_tokens: result.outputTokens }).eq('id', requestId);
+  if (!result.ok) return fail(502, 'ai-bad-answer', 'AI odpověděla, ale ne použitelným přepisem.');
+  const watch = result.value;
   const usedMinutes = Math.round((state.pro.usedMinutes + seconds / 60) * 10) / 10;
   return NextResponse.json({ watch, pro: { usedMinutes, limitMinutes: state.pro.limitMinutes, trial: state.pro.trial } }, { headers: noStore });
 }

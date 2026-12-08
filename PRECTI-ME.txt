@@ -1,3 +1,65 @@
+KINE web: víc AI najednou - Gemini, Claude, OpenAI (GPT) a OpenRouter; každý krok jiná AI, zálohy, druhý názor
+(dodávka kine-0158-2026-12-08 - obsahuje i všechno z 0157; když jsi 0157 ještě nenahrál, nahraj
+jen tuhle a udělej i krok s migrací z 0157 - je níž)
+==========================================================================================
+
+CO JE NOVÉ
+- Kine AI už není jen Gemini. Ve Vercelu nastavíš, kdo dělá který krok (lib/kineAi.ts, kineAiChains):
+    KINE_AI_PLAN    kdo píše plán střihů
+    KINE_AI_WATCH   kdo u Kine AI Pro zhlédne video se zvukem
+    KINE_AI_SECOND  druhý názor
+  Každá proměnná je seznam "poskytovatel:model" oddělený čárkou. První AI dělá práci, další jsou
+  zálohy - zkusí se, když první spadne, neodpoví včas nebo odpoví nesmysl.
+- Poskytovatelé a klíče: gemini (GEMINI_API_KEY - už máš), claude (ANTHROPIC_API_KEY),
+  openai (OPENAI_API_KEY), openrouter (OPENROUTER_API_KEY - jeden klíč a stovky modelů).
+- Video se zvukem (Pro) umí jen Gemini a video modely přes OpenRouter. GPT ani Claude video neberou,
+  proto je server do KINE_AI_WATCH nepustí (a napíše to do protokolu ve Vercelu).
+- Druhý názor: AI z KINE_AI_SECOND napíše vlastní plán ve stejnou chvíli jako první AI a ta pak
+  z obou vybere nebo složí lepší. Obvykle lepší výsledek, ale asi 2-3x dražší plán. Když na
+  rozhodnutí nezbude čas (server má na všechno 60 s), platí plán první AI.
+- Hráč nic nenastavuje - v appce vidí pořád jen Kine AI / Kine AI Pro. Kdo chce modely vybírat
+  sám, má v appce "Vlastní AI" se svým klíčem (Kine Clipper 0.24.0).
+- Bez nových proměnných se nic nemění - jede Gemini jako dosud.
+- Zásady (lib/legal.ts): mezi příjemci jsou i OpenAI a OpenRouter a věta, že jeden požadavek může
+  projít víc AI. Pořád platí: dej je přečíst někomu, kdo právu rozumí.
+
+POSTUP
+1. Rozbal kine-web-0158.zip a obsah přetáhni do GitHubu (Kine) - 11 souborů, Commit.
+2. Jestli jsi ještě nespustil migraci z 0157 (supabase-migration-ai-pro.sql), spusť ji - návod je
+   v části 0157 níž. Když už běží, nic.
+3. Nainstaluj Kine Clipper 0.24.0 (obsahuje i všechno z 0.23.0).
+4. Volitelně další AI ve Vercelu (příklady níž). Bez toho jede Gemini.
+
+PŘÍKLADY NASTAVENÍ VE VERCELU (Settings -> Environment Variables -> Add; po změně Deployments -> Redeploy)
+  Jen Gemini (jako teď): nic nepřidávej.
+  GPT píše plán, Gemini je záloha (a dál sleduje video u Pro):
+    OPENAI_API_KEY = klíč z platform.openai.com -> API keys
+    KINE_AI_PLAN   = openai:NAZEV-MODELU, gemini:gemini-3.5-flash
+  K tomu druhý názor od Clauda:
+    ANTHROPIC_API_KEY = klíč z console.anthropic.com -> API keys
+    KINE_AI_SECOND    = claude:claude-sonnet-5-5
+  Video přes OpenRouter se zálohou Gemini:
+    OPENROUTER_API_KEY = klíč z openrouter.ai -> Keys
+    KINE_AI_WATCH      = openrouter:NAZEV-MODELU-S-VIDEEM, gemini:gemini-3.5-flash
+  Kde najdeš názvy modelů: OpenAI -> platform.openai.com/docs/models; OpenRouter -> openrouter.ai/models
+  (pro KINE_AI_WATCH filtr "Input Modalities: Video"); Claude -> docs.claude.com, stránka Models.
+  OpenRouter: v openrouter.ai -> Settings -> Privacy vypni poskytovatele, kteří trénují na datech,
+  a nepoužívej modely ":free" - zásady slibují, že se na obsahu netrénuje.
+  Překlep v názvu nebo chybějící klíč: ta položka se přeskočí a ve Vercelu -> Logs uvidíš
+  "kine-ai: přeskočeno v nastavení: ..." s důvodem (klíče se tam nikdy nevypisují).
+
+KOLIK TO STOJÍ
+- Každá AI se platí u svého poskytovatele (vlastní účet a klíč). Záloha stojí jen tehdy, když se použije.
+- Plán střihů je levný (text, jednotky haléřů až desítky haléřů); druhý názor = dva plány
+  + rozhodnutí, zhruba 2-3x tolik. Sledování videa (Pro) je dražší část - viz odhad u 0157.
+
+CO JSEM NEMOHL VYZKOUŠET
+- Se skutečnými klíči jsem to nezkoušel. Vyzkoušené je to s napodobenými servery všech čtyř
+  poskytovatelů: řetěz se zálohou, nesmyslná odpověď, druhý názor s rozhodnutím, video přes
+  OpenRouter, výpadek všech AI, nastavení postaru.
+- Jestli každý video model na OpenRouteru vezme video poslané přímo (base64) - u Gemini přes
+  OpenRouter by měl; kdyby ne, záloha Gemini to vezme za něj.
+
 KINE web: Kine AI Pro - Gemini zhlédne celé video i se zvukem (minuty s Klipy Plus)
 (dodávka kine-0157-2026-12-08 - navazuje na 0156, kterou už máš nahranou)
 ==========================================================================================

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { SITE_URL } from '@/lib/linkPreview';
 import { enforcedDesktopMinVersion } from '@/lib/desktopGate';
-import { kineAiConfig, kineAiWatchConfig } from '@/lib/kineAi';
+import { kineAiChains } from '@/lib/kineAi';
 
 /**
  * Konfigurace pro appku Kine do PC (kine-desktop).
@@ -16,6 +16,7 @@ import { kineAiConfig, kineAiWatchConfig } from '@/lib/kineAi';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
+  const chains = kineAiChains(process.env);
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseAnonKey) {
@@ -31,9 +32,9 @@ export async function GET() {
       // řekne "aktualizuj" (starší verze hodnotu ignorují, odmítne je server).
       minDesktopVersion: (await enforcedDesktopMinVersion()) ?? '0.1.0',
       // Je Kine AI zapojená (klíč poskytovatele AI ve Vercelu)? Appka ji podle toho nabízí nebo píše "připravuje se".
-      kineAi: !!kineAiConfig(process.env),
-      // Kine AI Pro (video se zvukem) jde jen přes Gemini.
-      kineAiPro: !!kineAiWatchConfig(process.env),
+      kineAi: chains.plan.length > 0,
+      // Kine AI Pro (video se zvukem) - Gemini nebo video model přes OpenRouter.
+      kineAiPro: chains.watch.length > 0,
     },
     {
       headers: { 'Access-Control-Allow-Origin': '*' },

@@ -2,8 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { allowRequest, tooManyRequests } from '@/lib/rateLimit';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { outdatedAppResponse } from '@/lib/desktopGate';
-import { KINE_AI_MAX_BODY_BYTES, kineAiPrompt, parseKinePlan, sanitizeKineAiRequest } from '@/lib/kineAi';
-import { callKineAi, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
+import { KINE_AI_MAX_BODY_BYTES, kineAiJudgePrompt, kineAiPrompt, parseKinePlan, sanitizeKineAiRequest, type KineAiPlan } from '@/lib/kineAi';
+import { callKineAi, callKineAiChain, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
 
 export const dynamic = 'force-dynamic';
 /** AI s desítkami snímků odpovídá i půl minuty. */
@@ -21,6 +21,10 @@ const fail = (status: number, code: string, error: string, extra: Record<string,
  * aktuální appka, jen s potvrzeným věkem a buď se sdílením dat, nebo s Klipy Plus, denní strop
  * na hráče i celkový (lib/kineAi.ts). Každý pokus se zapíše do ai_requests dřív, než se zavolá
  * AI - souběžné požadavky tak strop neobejdou.
+ *
+ * Kdo plán píše, nastavuje správce ve Vercelu (lib/kineAi.ts kineAiChains): první AI z KINE_AI_PLAN,
+ * když neodpoví (nebo nepoužitelně), další. S KINE_AI_SECOND napíše vlastní plán i druhá AI
+ * a první z obou vybere / složí lepší ("druhý názor") - když na to zbude čas, jinak platí první plán.
  *
  * Obsah požadavku (přepis, snímky, přání) se tady neukládá - jen počet snímků a spotřeba.
  */
@@ -52,19 +56,56 @@ export async function POST(req: NextRequest) {
   if (!request) return fail(400, 'bad-request', 'V požadavku není žádný použitelný klip.');
   const frames = request.clips.reduce((sum, c) => sum + c.frames.length, 0);
 
+  const started = Date.now();
+  const deadline = started + 52_000;
   const cfg = state.config;
-  const requestId = await startAiRequest({ user_id: userId, provider: cfg.provider, model: cfg.model, frames, kind: 'edit' });
+  const second = state.chains.second;
+  const requestId = await startAiRequest({ user_id: userId, provider: cfg.provider, model: second ? `${cfg.model}+${second.provider}:${second.model}`.slice(0, 120) : cfg.model, frames, kind: 'edit' });
   if (requestId === null) return fail(503, 'not-ready', 'Kine AI ještě není připravená.');
 
   // Výběr momentů chce trochu přemýšlení, ale ne nejvyšší (pomalejší a dražší) - "medium".
-  const answer = await callKineAi(cfg, kineAiPrompt(request), { thinking: 'medium', timeoutMs: 52_000 });
-  if (!answer.ok) {
+  const prompt = kineAiPrompt(request);
+  const accept = (text: string) => parseKinePlan(text, request);
+  let plan: KineAiPlan | null = null;
+  let answered = false;
+  let usedProvider = cfg.provider;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  if (second) {
+    // Druhý názor: oba plány naráz (každý nejvýš ~32 s), pak rozhodnutí, když na něj zbude čas.
+    const [a, b] = await Promise.all([
+      callKineAiChain(state.chains.plan, prompt, { thinking: 'medium', deadline: started + 34_000, accept }),
+      callKineAi(second, prompt, { thinking: 'medium', timeoutMs: 32_000 }),
+    ]);
+    inputTokens += a.inputTokens + (b.ok ? b.inputTokens : 0);
+    outputTokens += a.outputTokens + (b.ok ? b.outputTokens : 0);
+    const planA = a.ok ? a.value : null;
+    const planB = b.ok ? parseKinePlan(b.text, request) : null;
+    answered = a.ok || b.ok;
+    if (a.ok) usedProvider = a.cfg.provider;
+    if (planA && planB && deadline - Date.now() >= 12_000) {
+      const judged = await callKineAiChain(state.chains.plan, kineAiJudgePrompt(request, [planA, planB]), { thinking: 'low', deadline, accept });
+      inputTokens += judged.inputTokens;
+      outputTokens += judged.outputTokens;
+      plan = judged.ok ? judged.value : planA;
+    } else plan = planA ?? planB;
+    if (!a.ok && planB) usedProvider = second.provider;
+  } else {
+    const result = await callKineAiChain(state.chains.plan, prompt, { thinking: 'medium', deadline, accept });
+    inputTokens += result.inputTokens;
+    outputTokens += result.outputTokens;
+    answered = result.ok || result.inputTokens > 0;
+    if (result.ok) {
+      plan = result.value;
+      usedProvider = result.cfg.provider;
+    }
+  }
+  if (!plan && !answered) {
     // Když AI vůbec neodpoví (výpadek, přetížení), pokus se hráči do denního stropu nepočítá - nic nestál.
     await supabaseServer.from('ai_requests').delete().eq('id', requestId);
     return fail(502, 'ai-failed', 'AI teď neodpověděla. Zkus to za chvíli.');
   }
-  const plan = parseKinePlan(answer.text, request);
-  await supabaseServer.from('ai_requests').update({ ok: !!plan, input_tokens: answer.inputTokens, output_tokens: answer.outputTokens }).eq('id', requestId);
+  await supabaseServer.from('ai_requests').update({ ok: !!plan, input_tokens: inputTokens, output_tokens: outputTokens }).eq('id', requestId);
   if (!plan) return fail(502, 'ai-bad-answer', 'AI odpověděla, ale ne použitelným plánem střihů.');
-  return NextResponse.json({ plan, provider: cfg.provider, limit: state.access.limit, used: state.access.used + 1 }, { headers: noStore });
+  return NextResponse.json({ plan, provider: usedProvider, limit: state.access.limit, used: state.access.used + 1 }, { headers: noStore });
 }
