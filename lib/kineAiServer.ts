@@ -5,6 +5,9 @@ import {
   KINE_AI_CONSENT_VERSION,
   kineAiAccess,
   kineAiAnswer,
+  kineAiDrawAccess,
+  kineAiDrawConfig,
+  kineAiDrawLimits,
   kineAiChains,
   kineAiDayStart,
   kineAiHttp,
@@ -15,6 +18,7 @@ import {
   type KineAiAccess,
   type KineAiChains,
   type KineAiConfig,
+  type KineAiDrawAccess,
   type KineAiPart,
   type KineAiProAccess,
   type KineAiThinking,
@@ -71,6 +75,9 @@ export type KineAiState = {
   pro: KineAiProAccess;
   /** Kdo co dělá a zálohy (KINE_AI_PLAN, KINE_AI_WATCH, KINE_AI_SECOND). */
   chains: KineAiChains;
+  /** Dokreslení do zastaveného snímku (obrázkový model Gemini) a kolik ho hráč smí. */
+  drawConfig: KineAiConfig | null;
+  draw: KineAiDrawAccess;
 };
 
 let skippedLogged = '';
@@ -90,6 +97,15 @@ async function countEdits(userId: string | null, since: string): Promise<{ count
   return { count: plain.count ?? 0, error: !!plain.error };
 }
 
+/** Počet záznamů daného druhu (dokreslení) od `since` - hráče, nebo všech; chyba = 0. */
+async function countKind(kind: 'draw', userId: string | null, since: string | null): Promise<number> {
+  let q = supabaseServer.from('ai_requests').select('id', { count: 'exact', head: true }).eq('kind', kind);
+  if (userId) q = q.eq('user_id', userId);
+  if (since) q = q.gte('created_at', since);
+  const { count, error } = await q;
+  return error ? 0 : count ?? 0;
+}
+
 /** Součet vteřin videa, které Gemini zhlédla (kousky Pro); `ready: false` = migrace ai-pro neproběhla. */
 async function watchedSeconds(filter: { userId?: string; since?: string }): Promise<{ seconds: number; ready: boolean }> {
   let q = supabaseServer.from('ai_requests').select('seconds').eq('kind', 'watch').limit(20000);
@@ -103,7 +119,7 @@ async function watchedSeconds(filter: { userId?: string; since?: string }): Prom
 /** Všechno, podle čeho se rozhoduje, jestli hráč smí Kine AI (a Pro) použít: souhlas, plán, dnešní počty, minuty. */
 export async function kineAiState(userId: string): Promise<KineAiState> {
   const since = kineAiDayStart();
-  const [consent, profile, mine, all, month, trial, today, admin] = await Promise.all([
+  const [consent, profile, mine, all, month, trial, today, admin, drawMonth, drawTotal, drawToday] = await Promise.all([
     loadConsent(userId),
     supabaseServer.from('profiles').select('plan, plan_until').eq('id', userId).maybeSingle(),
     countEdits(userId, since),
@@ -112,6 +128,9 @@ export async function kineAiState(userId: string): Promise<KineAiState> {
     watchedSeconds({ userId }),
     watchedSeconds({ since }),
     isAdminUser(userId).catch(() => false),
+    countKind('draw', userId, kineAiMonthStart()),
+    countKind('draw', userId, null),
+    countKind('draw', null, since),
   ]);
   const p = profile.data as { plan?: string | null; plan_until?: string | null } | null;
   const plus = hasClipsPlus(p?.plan, p?.plan_until);
@@ -145,7 +164,19 @@ export async function kineAiState(userId: string): Promise<KineAiState> {
     limits: kineAiProLimits(process.env),
     admin,
   });
-  return { consent: { adult: consent.adult, share: consent.share, version: consent.version }, ready, plus, admin, config, access, proConfig, pro, chains };
+  const drawConfig = ready && month.ready ? kineAiDrawConfig(process.env) : null;
+  const draw = kineAiDrawAccess({
+    configured: !!drawConfig,
+    adult: consent.adult,
+    share: consent.share,
+    plus,
+    admin,
+    monthCount: drawMonth,
+    totalCount: drawTotal,
+    globalToday: drawToday,
+    limits: kineAiDrawLimits(process.env),
+  });
+  return { consent: { adult: consent.adult, share: consent.share, version: consent.version }, ready, plus, admin, config, access, proConfig, pro, chains, drawConfig, draw };
 }
 
 /** Co o Kine AI smí vědět appka (žádné klíče, jen stav). */
@@ -159,6 +190,7 @@ export function publicState(s: KineAiState) {
     admin: s.admin,
     kineAi: { configured: !!s.config, allowed: s.access.allowed, reason: s.access.reason, limit: s.access.limit, used: s.access.used },
     pro: { configured: !!s.proConfig, allowed: s.pro.allowed, reason: s.pro.reason, limitMinutes: s.pro.limitMinutes, usedMinutes: s.pro.usedMinutes, trial: s.pro.trial },
+    draw: { configured: !!s.drawConfig, allowed: s.draw.allowed, reason: s.draw.reason, limit: s.draw.limit, used: s.draw.used, trial: s.draw.trial },
   };
 }
 
@@ -166,10 +198,11 @@ export function publicState(s: KineAiState) {
  * Zápis pokusu do ai_requests (dřív, než se zavolá AI - souběžné požadavky tak strop neobejdou).
  * Bez migrace ai-pro sloupce kind a seconds nejsou: sestřih se pak zapíše bez nich, kousek Pro ne.
  */
-export async function startAiRequest(row: { user_id: string; provider: string; model: string; frames?: number; kind: 'edit' | 'watch'; seconds?: number }): Promise<number | null> {
+export async function startAiRequest(row: { user_id: string; provider: string; model: string; frames?: number; kind: 'edit' | 'watch' | 'draw'; seconds?: number }): Promise<number | null> {
   const full = await supabaseServer.from('ai_requests').insert({ ...row, frames: row.frames ?? 0, seconds: row.seconds ?? 0, ok: false }).select('id').single();
   if (!full.error && full.data) return (full.data as { id: number }).id;
-  if (row.kind === 'watch') return null;
+  // Kousek Pro a dokreslení bez migrace nejdou zapsat (sloupec kind / povolený druh 'draw') - nepočítaly by se.
+  if (row.kind !== 'edit') return null;
   const { kind: _kind, seconds: _seconds, ...old } = row;
   const plain = await supabaseServer.from('ai_requests').insert({ ...old, frames: row.frames ?? 0, ok: false }).select('id').single();
   return plain.error || !plain.data ? null : (plain.data as { id: number }).id;

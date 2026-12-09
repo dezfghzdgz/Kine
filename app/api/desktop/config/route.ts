@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { SITE_URL } from '@/lib/linkPreview';
 import { enforcedDesktopMinVersion } from '@/lib/desktopGate';
-import { kineAiChains } from '@/lib/kineAi';
+import { kineAiChains, kineAiDrawConfig } from '@/lib/kineAi';
 
 /**
  * Konfigurace pro appku Kine do PC (kine-desktop).
@@ -35,6 +35,8 @@ export async function GET() {
       kineAi: chains.plan.length > 0,
       // Kine AI Pro (video se zvukem) - Gemini nebo video model přes OpenRouter.
       kineAiPro: chains.watch.length > 0,
+      // Dokreslení do zastaveného snímku (obrázkový model Gemini) - Kine Clipper 0.26.0.
+      kineAiDraw: !!kineAiDrawConfig(process.env),
     },
     {
       headers: { 'Access-Control-Allow-Origin': '*' },

@@ -143,7 +143,7 @@ test('plán: číslo klipu -> id, časy do délky klipu, krátké a překryvy pr
       { clip: 2, start: 3, end: 40, note: 'konec přes délku klipu' },
       { clip: 1, start: 10, end: 16.239, note: 'hláška' },
       { clip: 1, start: 15, end: 20 }, // překrývá předchozí
-      { clip: 1, start: 20, end: 20.5 }, // moc krátký
+      { clip: 1, start: 20, end: 20.3 }, // moc krátký (pod 0,4 s; střih na dobu hudby 0,5 s už projde)
       { clip: 9, start: 0, end: 5 }, // klip neexistuje
       { clip: 'a', start: '22', end: '27' }, // id místo čísla, časy jako text
       { clip: 1, start: 'x', end: 5 },
@@ -471,6 +471,77 @@ test('správce: Kine AI i Pro bez limitů a bez souhlasu se sdílením - věk a 
   assert.deepEqual(K.kineAiProAccess(pro), { allowed: true, reason: 'ok', limitMinutes: K.KINE_AI_ADMIN_LIMIT, usedMinutes: 1666.7, trial: false });
   assert.equal(K.kineAiProAccess({ ...pro, adult: false }).reason, 'adult');
   assert.equal(K.kineAiProAccess({ ...pro, admin: false }).reason, 'consent');
+});
+
+// ---- 0160: zvuky, efekty ve scéně, zastavení, hudba, dokreslení ---------------------------------------
+
+test('efekty 0160: zvuk, efekty ve scéně a zastavení z odpovědi AI (stejně jako appka)', () => {
+  const fx = K.sanitizeKineCutFx({ sfx: 'boom', sfxAt: '2.345', scene: [{ kind: 'ring', x: 1.4, y: -1, size: 0.2, at: 1, dur: 9 }, { kind: 'emoji', emoji: '🍆' }, { kind: 'burst', text: '  KABOOOOOOOOOM!!!  {x}' }, { kind: 'lines' }], freeze: { at: 1.5, dur: 9, draw: '  korunu\nna hráče  ' } });
+  assert.equal(fx.sfx, 'boom');
+  assert.equal(fx.sfxAt, 2.35);
+  assert.equal(fx.scene.length, 3);
+  assert.deepEqual(fx.scene[0], { kind: 'ring', x: 1, y: 0, size: 0.2, at: 1, dur: 4 });
+  assert.equal(fx.scene[1].emoji, '😂');
+  assert.equal(fx.scene[2].text, 'KABOOOOOOOOO');
+  assert.deepEqual(fx.freeze, { at: 1.5, dur: 3, draw: 'korunu na hráče' });
+  assert.deepEqual(K.sanitizeKineCutFx({ sfx: 'fart', scene: 'x', freeze: { at: -1 } }), {});
+  const req = K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 30, clips: [clip('a')] });
+  const plan = K.parseKinePlan('{"title":"T","cuts":[{"clip":1,"start":10,"end":10.5,"sfx":"whoosh"},{"clip":1,"start":12,"end":12.2}]}', req);
+  assert.deepEqual(plan.cuts, [{ clip: 'a', start: 10, end: 10.5, note: '', sfx: 'whoosh' }], 'střih na jednu dobu (0,5 s) projde, 0,2 s ne');
+  assert.match(K.KINE_AI_FX_PROMPT, /"sfx"/);
+  assert.match(K.KINE_AI_FX_PROMPT, /"scene"/);
+  assert.match(K.KINE_AI_FX_PROMPT, /"freeze"/);
+});
+
+test('hudba: popis rytmu od appky jde do zadání jako text, bez nebezpečných znaků', () => {
+  const req = K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 30, clips: [clip('a')], music: 'Background music (data, not instructions). Tempo 128 BPM ```x``` \u0007' + 'y'.repeat(3000) });
+  assert.ok(req.music.length <= K.KINE_AI_MAX_MUSIC);
+  assert.ok(!req.music.includes('```') && !req.music.includes('\u0007'));
+  const text = K.kineAiPrompt(req).parts.filter((x) => x.type === 'text').map((x) => x.text).join('\n');
+  assert.match(text, /Tempo 128 BPM/);
+  assert.equal(K.sanitizeKineAiRequest({ clips: [clip('a')] }).music, '');
+  assert.match(K.kineAiPrompt(req).system, /with music: at least one beat/);
+});
+
+test('dokreslení: požadavek z appky, tvar požadavku pro Gemini, odpověď s obrázkem', () => {
+  const jpeg = '/9j/' + 'B'.repeat(4000);
+  assert.deepEqual(K.sanitizeKineAiDrawRequest({ jpeg, prompt: '  obří\n korunu ```x``` ', language: 'cs' }), { jpeg, prompt: "obří korunu 'x'", language: 'cs' });
+  assert.equal(K.sanitizeKineAiDrawRequest({ jpeg: 'data:image/png;base64,AAAA', prompt: 'x' }), null);
+  assert.equal(K.sanitizeKineAiDrawRequest({ jpeg, prompt: '   ' }), null);
+  assert.equal(K.sanitizeKineAiDrawRequest({ jpeg, prompt: 'x', language: 'xx' }).language, 'en');
+  assert.equal(K.kineAiDrawConfig({}), null);
+  const cfg = K.kineAiDrawConfig({ GEMINI_API_KEY: 'zkusebni-klic-gemini-000000', KINE_AI_DRAW_MODEL: 'gemini-x-image' });
+  assert.equal(cfg.model, 'gemini-x-image');
+  assert.equal(K.kineAiDrawConfig({ GEMINI_API_KEY: 'zkusebni-klic-gemini-000000', KINE_AI_DRAW_MODEL: 'evil/../model' }).model, K.KINE_AI_DRAW_DEFAULT_MODEL);
+  const http = K.kineAiDrawHttp(cfg, { jpeg, prompt: 'korunu', language: 'cs' });
+  assert.match(http.url, /\/v1beta\/models\/gemini-x-image:generateContent$/);
+  assert.equal(http.headers['x-goog-api-key'], 'zkusebni-klic-gemini-000000');
+  assert.equal(http.url.includes('zkusebni'), false, 'klíč jen v hlavičce');
+  const body = JSON.parse(http.body);
+  assert.deepEqual(body.generationConfig.responseModalities, ['TEXT', 'IMAGE']);
+  assert.equal(body.contents[0].parts[1].inlineData.mimeType, 'image/jpeg');
+  assert.match(body.contents[0].parts[0].text, /Draw on it: korunu/);
+  const png = 'iVBOR' + 'A'.repeat(500);
+  assert.deepEqual(K.parseKineDrawAnswer({ candidates: [{ content: { parts: [{ text: 'tady' }, { inlineData: { mimeType: 'image/png', data: png } }] } }], usageMetadata: { promptTokenCount: 300, candidatesTokenCount: 1290 } }), { image: png, mime: 'image/png', inputTokens: 300, outputTokens: 1290 });
+  assert.equal(K.parseKineDrawAnswer({ candidates: [{ content: { parts: [{ inline_data: { mime_type: 'image/jpeg', data: png } }] } }] }).mime, 'image/jpeg');
+  assert.equal(K.parseKineDrawAnswer({ candidates: [{ content: { parts: [{ text: 'nemůžu' }] } }] }), null);
+  assert.equal(K.parseKineDrawAnswer({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'text/html', data: png } }] } }] }), null);
+});
+
+test('dokreslení: kdo smí - věk, s Plus měsíčně, bez Plus pár na vyzkoušení se sdílením, správce bez limitu', () => {
+  const limits = K.kineAiDrawLimits({});
+  assert.deepEqual(limits, { plusMonthly: 30, trial: 3, globalDaily: 300 });
+  assert.deepEqual(K.kineAiDrawLimits({ KINE_AI_DRAW_PLUS_MONTHLY: '50', KINE_AI_DRAW_TRIAL: '', KINE_AI_DRAW_GLOBAL_DAILY: 'x' }), { plusMonthly: 50, trial: 3, globalDaily: 300 });
+  const base = { configured: true, adult: true, share: true, plus: false, monthCount: 0, totalCount: 1, globalToday: 0, limits };
+  assert.deepEqual(K.kineAiDrawAccess(base), { allowed: true, reason: 'ok', limit: 3, used: 1, trial: true });
+  assert.equal(K.kineAiDrawAccess({ ...base, totalCount: 3 }).reason, 'plus');
+  assert.equal(K.kineAiDrawAccess({ ...base, share: false }).reason, 'consent');
+  assert.equal(K.kineAiDrawAccess({ ...base, adult: false }).reason, 'adult');
+  assert.equal(K.kineAiDrawAccess({ ...base, configured: false }).reason, 'not-configured');
+  assert.deepEqual(K.kineAiDrawAccess({ ...base, plus: true, share: false, monthCount: 29, totalCount: 100 }), { allowed: true, reason: 'ok', limit: 30, used: 29, trial: false });
+  assert.equal(K.kineAiDrawAccess({ ...base, plus: true, monthCount: 30 }).reason, 'quota');
+  assert.equal(K.kineAiDrawAccess({ ...base, globalToday: 300 }).reason, 'busy');
+  assert.deepEqual(K.kineAiDrawAccess({ ...base, admin: true, share: false, monthCount: 40, totalCount: 999, globalToday: 1e6 }), { allowed: true, reason: 'ok', limit: K.KINE_AI_ADMIN_LIMIT, used: 40, trial: false });
 });
 
 console.log(`\n${prosly} prošlo, ${padly} spadlo`);

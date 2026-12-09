@@ -1,3 +1,37 @@
+KINE web: edit na hudbu, zvukové efekty, efekty ve scéně a dokreslení zastaveného snímku
+(dodávka kine-0160-2026-12-09 - obsahuje i všechno z 0159; 0159 už nahrávat nemusíš, nahraj jen tuhle)
+==========================================================================================
+
+CO JE NOVÉ
+- Edit na hudbu: hráč v Kine Clipperu 0.26.0 vybere vlastní písničku z počítače. Appka v ní najde
+  rytmus a drop a serveru pošle jen popis (tempo, doby, kde je drop) - zvuk ani písnička na server
+  nejdou. Kine AI podle toho stříhá do rytmu (lib/kineAi.ts).
+- Kine AI teď u střihů navrhuje i zvukové efekty (bum, švih, cink...), efekty ve scéně (kroužek,
+  šipka, emoji, komiksový výbuch, rychlostní čáry) a zastavený snímek. Server je zkontroluje,
+  vyrobí je počítač hráče.
+- Dokreslení do zastaveného snímku (nová app/api/desktop/ai-draw): appka pošle jeden snímek a přání
+  ("obří korunu na hráče"), obrázkový model Gemini vrátí upravený obrázek. Kdo smí: s Klipy Plus
+  30 dokreslení měsíčně, bez Plus 3 na vyzkoušení (jen se sdílením dat), správce bez limitu.
+  Snímek se neukládá. Cena u Googlu: zhruba 0,03-0,07 $ za obrázek podle modelu.
+- Zásady (lib/legal.ts): věta o dokreslení a o tom, že hudba se nikam neposílá.
+- Ostatní z 0159 (efekty, styly, správce bez limitů, krátké README, licence) je tu taky.
+
+POSTUP
+1. Rozbal kine-web-0160.zip a obsah přetáhni do GitHubu (Kine) - 13 souborů, Commit.
+2. NOVÁ MIGRACE (kvůli dokreslení): Supabase -> SQL Editor -> New query -> vlož celý obsah
+   souboru supabase-migration-ai-draw.sql -> Run. Bez ní jede všechno ostatní, jen dokreslení ne
+   (appka pak nechá obyčejný zastavený snímek).
+3. Nic ve Vercelu nastavovat nemusíš. Volitelně (Settings -> Environment Variables):
+     KINE_AI_DRAW_MODEL         jiný obrázkový model Gemini (výchozí gemini-3.1-flash-image)
+     KINE_AI_DRAW_PLUS_MONTHLY  kolik dokreslení měsíčně s Plus (výchozí 30)
+     KINE_AI_DRAW_TRIAL         kolik na vyzkoušení bez Plus (výchozí 3)
+4. Nainstaluj Kine Clipper 0.26.0.
+
+CO JSEM NEMOHL VYZKOUŠET
+- Skutečný obrázkový model Gemini (vyzkoušené s napodobeným). Kdyby dokreslení nešlo, ve Vercelu ->
+  Logs hledej "kine-ai: draw" a pošli mi, co tam je - nejspíš jen jiný název modelu, ten jde
+  změnit proměnnou KINE_AI_DRAW_MODEL.
+
 KINE web: AI efekty a styly sestřihu, AI chápe příběh, správce bez limitů, krátké README a licence
 (dodávka kine-0159-2026-12-08 - navazuje na 0158, kterou už máš nahranou)
 ==========================================================================================
