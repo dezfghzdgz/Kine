@@ -1,5 +1,6 @@
 import { supabaseServer } from './supabaseServer';
 import { hasClipsPlus } from './plus';
+import { isAdminUser } from './apiUser';
 import {
   KINE_AI_CONSENT_VERSION,
   kineAiAccess,
@@ -60,6 +61,8 @@ export type KineAiState = {
   consent: AiConsent;
   ready: boolean;
   plus: boolean;
+  /** Správce Kine (role admin): Kine AI i Pro bez limitů - na zkoušení. */
+  admin: boolean;
   /** První AI, která píše plán (null = Kine AI není nastavená). */
   config: KineAiConfig | null;
   access: KineAiAccess;
@@ -100,7 +103,7 @@ async function watchedSeconds(filter: { userId?: string; since?: string }): Prom
 /** Všechno, podle čeho se rozhoduje, jestli hráč smí Kine AI (a Pro) použít: souhlas, plán, dnešní počty, minuty. */
 export async function kineAiState(userId: string): Promise<KineAiState> {
   const since = kineAiDayStart();
-  const [consent, profile, mine, all, month, trial, today] = await Promise.all([
+  const [consent, profile, mine, all, month, trial, today, admin] = await Promise.all([
     loadConsent(userId),
     supabaseServer.from('profiles').select('plan, plan_until').eq('id', userId).maybeSingle(),
     countEdits(userId, since),
@@ -108,6 +111,7 @@ export async function kineAiState(userId: string): Promise<KineAiState> {
     watchedSeconds({ userId, since: kineAiMonthStart() }),
     watchedSeconds({ userId }),
     watchedSeconds({ since }),
+    isAdminUser(userId).catch(() => false),
   ]);
   const p = profile.data as { plan?: string | null; plan_until?: string | null } | null;
   const plus = hasClipsPlus(p?.plan, p?.plan_until);
@@ -127,6 +131,7 @@ export async function kineAiState(userId: string): Promise<KineAiState> {
     usedToday: mine.count,
     globalToday: all.count,
     limits: kineAiLimits(process.env),
+    admin,
   });
   const proConfig = ready && month.ready ? chains.watch[0] ?? null : null;
   const pro = kineAiProAccess({
@@ -138,8 +143,9 @@ export async function kineAiState(userId: string): Promise<KineAiState> {
     trialSeconds: trial.seconds,
     globalTodaySeconds: today.seconds,
     limits: kineAiProLimits(process.env),
+    admin,
   });
-  return { consent: { adult: consent.adult, share: consent.share, version: consent.version }, ready, plus, config, access, proConfig, pro, chains };
+  return { consent: { adult: consent.adult, share: consent.share, version: consent.version }, ready, plus, admin, config, access, proConfig, pro, chains };
 }
 
 /** Co o Kine AI smí vědět appka (žádné klíče, jen stav). */
@@ -150,6 +156,7 @@ export function publicState(s: KineAiState) {
     version: s.consent.version,
     currentVersion: KINE_AI_CONSENT_VERSION,
     plus: s.plus,
+    admin: s.admin,
     kineAi: { configured: !!s.config, allowed: s.access.allowed, reason: s.access.reason, limit: s.access.limit, used: s.access.used },
     pro: { configured: !!s.proConfig, allowed: s.pro.allowed, reason: s.pro.reason, limitMinutes: s.pro.limitMinutes, usedMinutes: s.pro.usedMinutes, trial: s.pro.trial },
   };
