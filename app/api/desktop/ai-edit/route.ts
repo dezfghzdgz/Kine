@@ -3,11 +3,14 @@ import { allowRequest, tooManyRequests } from '@/lib/rateLimit';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { outdatedAppResponse } from '@/lib/desktopGate';
 import { KINE_AI_MAX_BODY_BYTES, kineAiJudgePrompt, kineAiPrompt, parseKinePlan, sanitizeKineAiRequest, type KineAiPlan } from '@/lib/kineAi';
-import { callKineAi, callKineAiChain, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
+import { aiFailureCode, callKineAi, callKineAiChain, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
 
 export const dynamic = 'force-dynamic';
-/** AI s desítkami snímků odpovídá i půl minuty. */
-export const maxDuration = 60;
+/**
+ * AI s desítkami snímků a efekty odpovídá i minutu. Víc než 60 s jde jen s Fluid compute
+ * (Vercel -> Settings -> Functions; u nových projektů zapnuté samo, Hobby do 300 s).
+ */
+export const maxDuration = 120;
 
 const noStore = { 'Cache-Control': 'no-store' };
 const fail = (status: number, code: string, error: string, extra: Record<string, unknown> = {}) => NextResponse.json({ error, code, ...extra }, { status, headers: noStore });
@@ -57,7 +60,7 @@ export async function POST(req: NextRequest) {
   const frames = request.clips.reduce((sum, c) => sum + c.frames.length, 0);
 
   const started = Date.now();
-  const deadline = started + 52_000;
+  const deadline = started + 110_000;
   const cfg = state.config;
   const second = state.chains.second;
   const requestId = await startAiRequest({ user_id: userId, provider: cfg.provider, model: second ? `${cfg.model}+${second.provider}:${second.model}`.slice(0, 120) : cfg.model, frames, kind: 'edit' });
@@ -71,12 +74,14 @@ export async function POST(req: NextRequest) {
   let usedProvider = cfg.provider;
   let inputTokens = 0;
   let outputTokens = 0;
+  let failure: { status?: number; timeout?: boolean } = {};
   if (second) {
-    // Druhý názor: oba plány naráz (každý nejvýš ~32 s), pak rozhodnutí, když na něj zbude čas.
+    // Druhý názor: oba plány naráz (každý nejvýš ~75 s), pak rozhodnutí, když na něj zbude čas.
     const [a, b] = await Promise.all([
-      callKineAiChain(state.chains.plan, prompt, { thinking: 'medium', deadline: started + 34_000, accept }),
-      callKineAi(second, prompt, { thinking: 'medium', timeoutMs: 32_000 }),
+      callKineAiChain(state.chains.plan, prompt, { thinking: 'medium', maxOutputTokens: 16000, deadline: started + 78_000, accept }),
+      callKineAi(second, prompt, { thinking: 'medium', maxOutputTokens: 16000, timeoutMs: 75_000 }),
     ]);
+    if (!a.ok) failure = { status: a.status, timeout: a.timeout };
     inputTokens += a.inputTokens + (b.ok ? b.inputTokens : 0);
     outputTokens += a.outputTokens + (b.ok ? b.outputTokens : 0);
     const planA = a.ok ? a.value : null;
@@ -91,7 +96,9 @@ export async function POST(req: NextRequest) {
     } else plan = planA ?? planB;
     if (!a.ok && planB) usedProvider = second.provider;
   } else {
-    const result = await callKineAiChain(state.chains.plan, prompt, { thinking: 'medium', deadline, accept });
+    // Přemýšlení se počítá do výstupních tokenů - 16 000, ať na plán s efekty zbude místo.
+    const result = await callKineAiChain(state.chains.plan, prompt, { thinking: 'medium', maxOutputTokens: 16000, deadline, accept });
+    if (!result.ok) failure = { status: result.status, timeout: result.timeout };
     inputTokens += result.inputTokens;
     outputTokens += result.outputTokens;
     answered = result.ok || result.inputTokens > 0;
@@ -103,7 +110,8 @@ export async function POST(req: NextRequest) {
   if (!plan && !answered) {
     // Když AI vůbec neodpoví (výpadek, přetížení), pokus se hráči do denního stropu nepočítá - nic nestál.
     await supabaseServer.from('ai_requests').delete().eq('id', requestId);
-    return fail(502, 'ai-failed', 'AI teď neodpověděla. Zkus to za chvíli.');
+    const code = aiFailureCode(failure);
+    return fail(502, code, code === 'ai-timeout' ? 'AI nestihla odpovědět včas.' : code === 'ai-busy' ? 'Poskytovatel AI je přetížený nebo došel limit klíče.' : 'AI teď neodpověděla. Zkus to za chvíli.', { detail: failure.status ?? (failure.timeout ? 'timeout' : null), seconds: Math.round((Date.now() - started) / 1000) });
   }
   await supabaseServer.from('ai_requests').update({ ok: !!plan, input_tokens: inputTokens, output_tokens: outputTokens }).eq('id', requestId);
   if (!plan) return fail(502, 'ai-bad-answer', 'AI odpověděla, ale ne použitelným plánem střihů.');

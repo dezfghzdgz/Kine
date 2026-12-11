@@ -3,11 +3,11 @@ import { allowRequest, tooManyRequests } from '@/lib/rateLimit';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { outdatedAppResponse } from '@/lib/desktopGate';
 import { KINE_AI_MAX_BODY_BYTES, kineAiWatchPrompt, mp4DurationSeconds, parseKineWatch, sanitizeKineAiWatchRequest } from '@/lib/kineAi';
-import { callKineAiChain, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
+import { aiFailureCode, callKineAiChain, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
 
 export const dynamic = 'force-dynamic';
-/** Gemini u dvouminutového kousku odpovídá obvykle do půl minuty. */
-export const maxDuration = 60;
+/** Gemini u dvouminutového kousku odpovídá obvykle do půl minuty, s hodně řečí i déle (víc než 60 s jen s Fluid compute). */
+export const maxDuration = 120;
 
 const noStore = { 'Cache-Control': 'no-store' };
 const fail = (status: number, code: string, error: string, extra: Record<string, unknown> = {}) => NextResponse.json({ error, code, ...extra }, { status, headers: noStore });
@@ -68,13 +68,14 @@ export async function POST(req: NextRequest) {
   const result = await callKineAiChain(state.chains.watch, kineAiWatchPrompt(request), {
     thinking: 'low',
     maxOutputTokens: 16000,
-    deadline: Date.now() + 54_000,
+    deadline: Date.now() + 110_000,
     accept: (text) => parseKineWatch(text, seconds),
   });
   if (!result.ok && result.inputTokens === 0) {
     // Výpadek u poskytovatele se do minut nepočítá.
     await supabaseServer.from('ai_requests').delete().eq('id', requestId);
-    return fail(502, 'ai-failed', 'AI teď neodpověděla. Zkus to za chvíli.');
+    const code = aiFailureCode(result);
+    return fail(502, code, code === 'ai-timeout' ? 'AI nestihla odpovědět včas.' : code === 'ai-busy' ? 'Poskytovatel AI je přetížený nebo došel limit klíče.' : 'AI teď neodpověděla. Zkus to za chvíli.', { detail: result.status ?? (result.timeout ? 'timeout' : null) });
   }
   await supabaseServer.from('ai_requests').update({ ok: result.ok, input_tokens: result.inputTokens, output_tokens: result.outputTokens }).eq('id', requestId);
   if (!result.ok) return fail(502, 'ai-bad-answer', 'AI odpověděla, ale ne použitelným přepisem.');

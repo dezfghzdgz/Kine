@@ -208,7 +208,19 @@ export async function startAiRequest(row: { user_id: string; provider: string; m
   return plain.error || !plain.data ? null : (plain.data as { id: number }).id;
 }
 
-export type KineAiCall = { ok: true; text: string; inputTokens: number; outputTokens: number } | { ok: false; status?: number };
+/** Neúspěch: `status` = HTTP kód poskytovatele, `timeout` = nestihl odpovědět včas. */
+export type KineAiCall = { ok: true; text: string; inputTokens: number; outputTokens: number } | { ok: false; status?: number; timeout?: boolean };
+
+/**
+ * Proč AI neodpověděla - kód pro appku (ta podle něj řekne hráči, co dělat):
+ * ai-timeout = nestihla to (moc dat / pomalý model), ai-busy = poskytovatel přetížený nebo došel
+ * limit klíče (HTTP 429 / 503), ai-failed = jiná chyba (klíč, model, výpadek).
+ */
+export function aiFailureCode(f: { status?: number; timeout?: boolean }): 'ai-timeout' | 'ai-busy' | 'ai-failed' {
+  if (f.timeout) return 'ai-timeout';
+  if (f.status === 429 || f.status === 503 || f.status === 529) return 'ai-busy';
+  return 'ai-failed';
+}
 
 /**
  * Jedno volání poskytovatele AI. Když model odmítne nastavení přemýšlení (starší model ho nezná -
@@ -218,7 +230,8 @@ export type KineAiCall = { ok: true; text: string; inputTokens: number; outputTo
 export async function callKineAi(cfg: KineAiConfig, prompt: { system: string; parts: KineAiPart[] }, opts: { thinking?: KineAiThinking; maxOutputTokens?: number; timeoutMs: number }): Promise<KineAiCall> {
   const started = Date.now();
   let thinking = opts.thinking ?? null;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  let retriedBusy = false;
+  for (let attempt = 0; attempt < 3; attempt++) {
     let http: ReturnType<typeof kineAiHttp>;
     try {
       http = kineAiHttp(cfg, prompt, { thinking, maxOutputTokens: opts.maxOutputTokens });
@@ -237,19 +250,26 @@ export async function callKineAi(cfg: KineAiConfig, prompt: { system: string; pa
           thinking = null;
           continue;
         }
+        // Přetížení (429 / 503) bývá na chvilku - jednou to zkusit znovu, když je na to čas.
+        if ((res.status === 429 || res.status === 503 || res.status === 529) && !retriedBusy && opts.timeoutMs - (Date.now() - started) > 25_000) {
+          retriedBusy = true;
+          await new Promise((r) => setTimeout(r, 2500));
+          continue;
+        }
         return { ok: false, status: res.status };
       }
       const answer = kineAiAnswer(cfg.provider, await res.json().catch(() => null));
       return { ok: true, ...answer };
     } catch (e) {
-      console.error(`kine-ai: ${cfg.provider} ${cfg.model} -> ${(e as Error).name}`);
-      return { ok: false };
+      const name = (e as Error).name;
+      console.error(`kine-ai: ${cfg.provider} ${cfg.model} -> ${name} po ${Math.round((Date.now() - started) / 1000)} s`);
+      return { ok: false, timeout: name === 'TimeoutError' || name === 'AbortError' };
     }
   }
   return { ok: false };
 }
 
-export type KineAiChainCall<T> = { ok: true; value: T; cfg: KineAiConfig; inputTokens: number; outputTokens: number; tried: number } | { ok: false; tried: number; inputTokens: number; outputTokens: number };
+export type KineAiChainCall<T> = { ok: true; value: T; cfg: KineAiConfig; inputTokens: number; outputTokens: number; tried: number } | { ok: false; tried: number; inputTokens: number; outputTokens: number; status?: number; timeout?: boolean };
 
 /**
  * Řetěz se zálohou: zkusí první AI; když neodpoví, nebo odpoví nepoužitelně (`accept` vrátí
@@ -264,21 +284,28 @@ export async function callKineAiChain<T>(
   let inputTokens = 0;
   let outputTokens = 0;
   let tried = 0;
+  let last: { status?: number; timeout?: boolean } = {};
   for (let i = 0; i < chain.length; i++) {
     const left = opts.deadline - Date.now();
-    if (left < 8000) break;
+    if (left < 8000) {
+      if (tried > 0) last = { ...last, timeout: last.timeout || !last.status };
+      break;
+    }
     const reserve = i < chain.length - 1 ? 15_000 : 0;
     const timeoutMs = Math.max(Math.min(left, 25_000), left - reserve);
     tried++;
     const answer = await callKineAi(chain[i], prompt, { thinking: opts.thinking, maxOutputTokens: opts.maxOutputTokens, timeoutMs });
-    if (!answer.ok) continue;
+    if (!answer.ok) {
+      last = { status: answer.status, timeout: answer.timeout };
+      continue;
+    }
     inputTokens += answer.inputTokens;
     outputTokens += answer.outputTokens;
     const value = opts.accept(answer.text);
     if (value !== null) return { ok: true, value, cfg: chain[i], inputTokens, outputTokens, tried };
     console.error(`kine-ai: ${chain[i].provider} ${chain[i].model} -> unusable answer`);
   }
-  return { ok: false, tried, inputTokens, outputTokens };
+  return { ok: false, tried, inputTokens, outputTokens, ...last };
 }
 
 /**

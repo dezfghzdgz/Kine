@@ -3,7 +3,7 @@ import { allowRequest, tooManyRequests } from '@/lib/rateLimit';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { outdatedAppResponse } from '@/lib/desktopGate';
 import { KINE_AI_DRAW_MAX_IMAGE_CHARS, kineAiDrawHttp, parseKineDrawAnswer, sanitizeKineAiDrawRequest } from '@/lib/kineAi';
-import { desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
+import { aiFailureCode, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
 
 export const dynamic = 'force-dynamic';
 /** Obrázkový model odpovídá obvykle do 10-20 s. */
@@ -61,19 +61,24 @@ export async function POST(req: NextRequest) {
 
   let answer: ReturnType<typeof parseKineDrawAnswer> = null;
   let reached = false;
+  let failure: { status?: number; timeout?: boolean } = {};
   try {
     const http = kineAiDrawHttp(cfg, request);
     const res = await fetch(http.url, { method: 'POST', headers: http.headers, body: http.body, cache: 'no-store', signal: AbortSignal.timeout(50_000) });
     reached = true;
-    if (!res.ok) console.error(`kine-ai: draw ${cfg.model} -> HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`);
+    if (!res.ok) {
+      failure = { status: res.status };
+      console.error(`kine-ai: draw ${cfg.model} -> HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 300)}`);
+    }
     else answer = parseKineDrawAnswer(await res.json().catch(() => null));
   } catch (e) {
+    failure = { timeout: (e as Error).name === 'TimeoutError' };
     console.error(`kine-ai: draw ${cfg.model} -> ${(e as Error).name}`);
   }
   if (!answer) {
     // Bez obrázku se dokreslení do stropu nepočítá (nic nevzniklo).
     await supabaseServer.from('ai_requests').delete().eq('id', requestId);
-    return fail(502, reached ? 'ai-bad-answer' : 'ai-failed', 'AI teď obrázek nedokreslila. Zkus to za chvíli.');
+    return fail(502, reached && !failure.status ? 'ai-bad-answer' : aiFailureCode(failure), 'AI teď obrázek nedokreslila. Zkus to za chvíli.', { detail: failure.status ?? null });
   }
   await supabaseServer.from('ai_requests').update({ ok: true, input_tokens: answer.inputTokens, output_tokens: answer.outputTokens }).eq('id', requestId);
   return NextResponse.json({ image: answer.image, mime: answer.mime, draw: { used: state.draw.used + 1, limit: state.draw.limit } }, { headers: noStore });

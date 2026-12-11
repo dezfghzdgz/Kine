@@ -1,3 +1,35 @@
+KINE web: oprava "Kine AI did not answer" - AI má na odpověď víc času, přetížení zkusí znovu a appce řekne proč
+(dodávka kine-0161-2026-12-11 - navazuje na 0160, kterou už máš nahranou)
+==========================================================================================
+
+CO SE DĚLO
+- Větší sestřih (hodně klipů a snímků, efekty, hudba) trvá AI déle. Server měl na odpověď jen 60 s:
+  když to Gemini nestihla (nebo Vercel funkci po minutě ukončil), appka napsala jen
+  "Kine AI did not answer this time".
+
+CO JE NOVÉ
+- AI má na plán i na kousek videa (Kine AI Pro) až 2 minuty (app/api/desktop/ai-edit, ai-watch).
+- Když je Gemini přetížená (HTTP 429 / 503), server to po chvilce zkusí ještě jednou sám.
+- Appka se dozví, proč AI neodpověděla: nestihla to (ai-timeout), je přetížená nebo došel limit klíče
+  (ai-busy), nebo jiná chyba (ai-failed) - a hráči to tak i napíše. Kine Clipper 0.26.1 navíc sám
+  zkusí znovu s menším zadáním (polovina snímků, u Pro kratší kousky videa).
+- Neúspěšné pokusy se do denního limitu ani do minut nepočítají (jako dřív).
+
+POSTUP
+1. NEJDŘÍV ve Vercelu zapni Fluid compute (víc než 60 s jde jen s ním):
+   vercel.com -> klikni na projekt Kine -> nahoře "Settings" -> vlevo "Functions" ->
+   najdi "Fluid Compute" -> když není zapnuté (Enabled), zapni ho a klikni "Save".
+   U nových projektů bývá zapnuté samo. Bez něj by Vercel novou verzi odmítl nasadit (chyba
+   o "maxDuration") - web by pak zůstal na předchozí verzi, nic by se nerozbilo.
+2. Rozbal kine-web-0161.zip a obsah přetáhni do GitHubu (Kine) - 7 souborů, Commit.
+3. Po nasazení (Deployments -> zelené "Ready") nainstaluj Kine Clipper 0.26.1.
+
+KDYŽ TO NAPÍŠE ZNOVU
+- "nestihla včas" - vyber méně klipů nebo kratší délku.
+- "přetížený nebo došel limit klíče" - Google AI Studio (aistudio.google.com) -> vlevo "Usage"
+  ukáže, jestli klíč narazil na limit; pomůže zapnout placení (Billing) nebo chvíli počkat.
+- Přesný důvod je ve Vercelu -> projekt -> "Logs" -> hledej "kine-ai:" (je tam kód od Googlu).
+
 KINE web: edit na hudbu, zvukové efekty, efekty ve scéně a dokreslení zastaveného snímku
 (dodávka kine-0160-2026-12-09 - obsahuje i všechno z 0159; 0159 už nahrávat nemusíš, nahraj jen tuhle)
 ==========================================================================================
