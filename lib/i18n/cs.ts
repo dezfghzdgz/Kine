@@ -2225,6 +2225,7 @@ export const cs = {
   oauthFailedTitle: "Přihlášení se nepovedlo",
   oauthFailed: "Přihlášení přes jinou službu se nepovedlo. Zkus to znovu, nebo se přihlas e-mailem a heslem.",
   oauthTermsNote: "Pokračováním přes Google nebo Discord souhlasíš s:",
+  playerToCorner: "Zmenšit video do rohu",
 } as const;
 
 export type DictKey = keyof typeof cs;

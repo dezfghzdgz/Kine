@@ -2219,4 +2219,5 @@ export const en: Record<DictKey, string> = {
   oauthFailedTitle: "Sign-in did not work",
   oauthFailed: "Signing in with another service did not work. Try again, or sign in with your email and password.",
   oauthTermsNote: "By continuing with Google or Discord you agree to the",
+  playerToCorner: "Shrink the video to the corner",
 };

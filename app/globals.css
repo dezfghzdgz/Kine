@@ -18572,3 +18572,10 @@ html {
 .oauth-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); }
 .oauth-btn:disabled { opacity: 0.6; cursor: default; }
 .oauth-terms { margin: 0; text-align: center; }
+
+/* Mobil: úchyt "zmenšit do rohu" vlevo nahoře nad videem (app/watch/[id]/page.tsx). Na PC není - tam stačí klik na logo. */
+.player-to-corner { display: none; }
+@media (pointer: coarse) {
+  .player-dock { position: relative; }
+  .player-to-corner { display: flex; align-items: center; justify-content: center; position: absolute; top: 8px; left: 8px; z-index: 6; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(0, 0, 0, 0.5); color: #fff; touch-action: none; }
+}

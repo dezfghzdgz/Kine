@@ -1,4 +1,4 @@
-import { recordingKeepDays } from './liveLimits';
+import { cloudflareRecordingDays } from './liveLimits';
 import { supabaseServer } from './supabaseServer';
 import {
   appPingFresh,
@@ -188,9 +188,9 @@ export async function createLiveInput(name: string): Promise<CreatedInput> {
     body: JSON.stringify({
       meta: { name: name.slice(0, 120) },
       recording: { mode: 'automatic', timeoutSeconds: 60 },
-      // Nezveřejněný záznam smaže Cloudflare sám den po naší lhůtě (lib/liveLimits.ts) -
-      // i kdyby úklid neběžel. Zveřejnění plánované smazání ruší (keepRecording).
-      deleteRecordingAfterDays: recordingKeepDays() + 1,
+      // Pojistka: nezveřejněný záznam smaže Cloudflare sám (nejdřív po 30 dnech - kratší lhůtu odmítá);
+      // dřív ho maže náš úklid (lib/liveLimits.ts). Zveřejnění plánované smazání ruší (keepRecording).
+      deleteRecordingAfterDays: cloudflareRecordingDays(),
     }),
   });
   const rtmpsUrl = result?.rtmps?.url;

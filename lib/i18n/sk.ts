@@ -2219,4 +2219,5 @@ export const sk: Record<DictKey, string> = {
   oauthFailedTitle: "Prihlásenie sa nepodarilo",
   oauthFailed: "Prihlásenie cez inú službu sa nepodarilo. Skús to znova, alebo sa prihlás e-mailom a heslom.",
   oauthTermsNote: "Pokračovaním cez Google alebo Discord súhlasíš s:",
+  playerToCorner: "Zmenšiť video do rohu",
 };

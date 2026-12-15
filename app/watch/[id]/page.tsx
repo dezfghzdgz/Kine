@@ -1985,6 +1985,27 @@ function WatchPageInner() {
                   // neposkočila, když se z ní rámeček odpojí do rohu.
                   style={mini ? { height: mini.height } : undefined}
                 >
+                  {/* Mobil: zmenšit video do rohu a jít na hlavní stránku (tlačítko i tah dolů po něm).
+                      Přehrávač je cizí rámeček - tah přímo po videu stránka nevidí, proto vlastní úchyt. */}
+                  {!mini && video?.status === 'ready' && (
+                    <button
+                      type="button"
+                      className="player-to-corner"
+                      aria-label={t('playerToCorner')}
+                      title={t('playerToCorner')}
+                      onClick={() => router.push('/')}
+                      onTouchStart={(e) => { (e.currentTarget as HTMLButtonElement).dataset.y = String(e.touches[0]?.clientY ?? 0); }}
+                      onTouchEnd={(e) => {
+                        const from = Number((e.currentTarget as HTMLButtonElement).dataset.y ?? 0);
+                        const to = e.changedTouches[0]?.clientY ?? from;
+                        if (to - from > 40) router.push('/');
+                      }}
+                    >
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M6 9.5l6 6 6-6" />
+                      </svg>
+                    </button>
+                  )}
                   <div
                     ref={wrapRef}
                     // tabIndex dělá z rámečku místo, kam se dá vrátit focus, když si

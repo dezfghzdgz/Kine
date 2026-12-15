@@ -322,6 +322,16 @@ export async function deleteSamples(userId: string): Promise<number> {
   return rows.length;
 }
 
+/** Smaže hudbu hráče v cloudu (lib/sounds.ts): soubory z úložiště i řádky. Tabulka ještě není = nic. */
+export async function deleteSounds(userId: string): Promise<number> {
+  const { data, error } = await supabaseServer.from('sound_library').select('id, path').eq('user_id', userId).limit(500);
+  if (error || !data) return 0;
+  const rows = data as { id: string; path: string }[];
+  for (let i = 0; i < rows.length; i += 100) await supabaseServer.storage.from('sounds').remove(rows.slice(i, i + 100).map((r) => r.path));
+  if (rows.length > 0) await supabaseServer.from('sound_library').delete().eq('user_id', userId);
+  return rows.length;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Jak dlouho se drží sdílené vzorky a záznamy o použití Kine AI (viz Ochrana osobních údajů). */
 export const AI_SAMPLE_KEEP_DAYS = 3 * 365;

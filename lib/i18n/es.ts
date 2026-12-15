@@ -2219,4 +2219,5 @@ export const es: Record<DictKey, string> = {
   oauthFailedTitle: "No se pudo iniciar sesión",
   oauthFailed: "No se pudo iniciar sesión con otro servicio. Inténtalo de nuevo o entra con tu correo y contraseña.",
   oauthTermsNote: "Al continuar con Google o Discord aceptas:",
+  playerToCorner: "Reducir el vídeo a la esquina",
 };

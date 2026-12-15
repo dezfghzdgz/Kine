@@ -35,6 +35,15 @@ export function recordingKeepDays(env: Record<string, string | undefined> = proc
   return Number.isFinite(n) && n >= 1 && n <= 30 ? Math.round(n) : 7;
 }
 
+/**
+ * Pojistka u Cloudflare: po kolika dnech smaže nezveřejněný záznam sám, i kdyby náš úklid neběžel.
+ * Cloudflare bere jen 30 až 1096 dní (kratší hodnotu odmítne a vysílání by se vůbec nezaložilo) -
+ * dřívější smazání po naší lhůtě (recordingKeepDays) proto dělá jen náš úklid.
+ */
+export function cloudflareRecordingDays(env: Record<string, string | undefined> = process.env): number {
+  return Math.min(1096, Math.max(30, recordingKeepDays(env) + 1));
+}
+
 const COOLDOWN_MINUTES = 15;
 
 export { liveDailyMinutes, LIVE_BUDGET_COOLDOWN_MINUTES, liveMinutesInWindow, liveBudgetExceeded } from './liveBudget';

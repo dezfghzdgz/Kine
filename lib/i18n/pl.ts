@@ -2219,4 +2219,5 @@ export const pl: Record<DictKey, string> = {
   oauthFailedTitle: "Logowanie nie powiodło się",
   oauthFailed: "Logowanie przez inną usługę nie powiodło się. Spróbuj ponownie albo zaloguj się e-mailem i hasłem.",
   oauthTermsNote: "Kontynuując przez Google lub Discord, akceptujesz:",
+  playerToCorner: "Zmniejsz wideo do rogu",
 };

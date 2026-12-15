@@ -3,7 +3,7 @@ import { supabaseServer } from '@/lib/supabaseServer';
 import { deleteStreamVideo, isCloudflareUid, processCloudflareCleanup, queueCloudflareDelete } from '@/lib/cloudflareVideos';
 import { deleteLiveInput } from '@/lib/liveStream';
 import { cancelStripeSubscriptionsOf } from '@/lib/stripeCancel';
-import { deleteSamples } from '@/lib/kineAiServer';
+import { deleteSamples, deleteSounds } from '@/lib/kineAiServer';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -53,6 +53,8 @@ export async function POST(req: NextRequest) {
   // Vzorky pro zlepšování AI (Kine Clipper): soubory v úložišti by po smazání účtu osiřely -
   // pryč s nimi ještě před účtem. Řádky pak smaže kaskáda (a nechají po sobě id v ai_deleted).
   await deleteSamples(userId).catch(() => 0);
+  // Hudba v cloudu (Klipy Plus): soubory v úložišti by po smazání účtu jinak zůstaly.
+  await deleteSounds(userId).catch(() => 0);
 
   const { error: deleteError } = await supabaseServer.auth.admin.deleteUser(userId);
   if (deleteError) return NextResponse.json({ error: deleteError.message }, { status: 500 });

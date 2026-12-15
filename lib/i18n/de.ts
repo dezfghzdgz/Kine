@@ -2219,4 +2219,5 @@ export const de: Record<DictKey, string> = {
   oauthFailedTitle: "Anmeldung fehlgeschlagen",
   oauthFailed: "Die Anmeldung über einen anderen Dienst hat nicht geklappt. Versuch es noch einmal oder melde dich mit E-Mail und Passwort an.",
   oauthTermsNote: "Wenn du mit Google oder Discord fortfährst, akzeptierst du:",
+  playerToCorner: "Video in die Ecke verkleinern",
 };

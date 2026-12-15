@@ -1,3 +1,29 @@
+KINE web: OPRAVA vysílání ("deleteRecordingAfterDays must be between 30 and 1096") + hudba na Kine (Klipy Plus)
+(dodávka kine-0166-2026-12-15 - obsahuje i všechno z 0162 až 0165; ty už nahrávat nemusíš)
+==========================================================================================
+
+CO JE NOVÉ
+- OPRAVA: vysílání nešlo spustit - Cloudflare začal odmítat lhůtu pro smazání záznamu kratší než 30 dní
+  (posílali jsme 8). Teď se posílá 30; nezveřejněné záznamy dál po 7 dnech maže úklid Kine
+  (lib/liveStream.ts, lib/liveLimits.ts cloudflareRecordingDays). Stačí nahrát web - appka se nemění.
+- Hudba na Kine: hráč s Klipy Plus si v Kine Clipperu (od 0.30.0) uloží vlastní písničky na Kine a má
+  je na každém počítači. Nejvýš 20 MB na písničku, 30 písniček, 300 MB celkem.
+  (lib/sounds.ts, app/api/desktop/sounds/route.ts, supabase-migration-zvuky.sql)
+- Soubory jsou v soukromém úložišti "sounds": stáhne je jen majitel přes adresu platnou 2 minuty.
+  Nikde se nezveřejňují. Se smazáním účtu se smažou (app/api/account/delete/route.ts).
+- Ochrana osobních údajů: doplněn odstavec o hudbě na Kine (lib/legal.ts).
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit.
+2. Supabase -> SQL Editor -> New query -> vlož celý supabase-migration-zvuky.sql -> Run.
+   Bez toho appka u "Hudba na Kine" napíše, že teď není dostupná; nic jiného se nerozbije.
+3. Potom pusť supabase-kontrola-zabezpeceni.sql (jen čte) a výsledek mi pošli.
+
+CO JSEM NEMOHL VYZKOUŠET
+- Skutečné nahrání a stažení písničky proti tvému úložišti v Supabase. Kód kopíruje postup, kterým
+  appka už nahrává vzorky pro AI, ale tohle konkrétně vyzkoušej: AI sestřih -> Přidat hudbu ->
+  "Uložit na Kine" -> zavři okno -> otevři -> "Hudba na Kine" -> vyber ji.
+
 KINE web: kontrola zabezpečení dat + strop na dotazy na stav videa
 (dodávka kine-0165-2026-12-15 - obsahuje i všechno z 0162, 0163 a 0164; ty už nahrávat nemusíš)
 ==========================================================================================
@@ -8,6 +34,8 @@ CO JE NOVÉ
   "security definer" mají pevný search_path a všech 91 adres /api jsem prošel na přihlášení / strop.
   Našel jsem jednu slabinu: /api/videos/status šlo volat bez omezení (každý dotaz se ptá Cloudflare).
   Teď má strop 120 dotazů za minutu na adresu (app/api/videos/status/route.ts).
+- Mobil: vlevo nahoře na videu je kulaté tlačítko se šipkou dolů - klik (nebo tah dolů po něm) zmenší
+  video do rohu a pustí tě na hlavní stránku (app/watch/[id]/page.tsx, app/globals.css).
 - Nový soubor supabase-kontrola-zabezpeceni.sql: JEN ČTE, nic nemění. Ukáže skutečný stav v tvé
   databázi (z kódu vidím jen to, co v ní být MÁ - ne, jestli všechny migrace opravdu proběhly).
 

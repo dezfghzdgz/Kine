@@ -2219,4 +2219,5 @@ export const fr: Record<DictKey, string> = {
   oauthFailedTitle: "La connexion a échoué",
   oauthFailed: "La connexion via un autre service a échoué. Réessaie ou connecte-toi avec ton e-mail et ton mot de passe.",
   oauthTermsNote: "En continuant avec Google ou Discord, tu acceptes :",
+  playerToCorner: "Réduire la vidéo dans le coin",
 };
