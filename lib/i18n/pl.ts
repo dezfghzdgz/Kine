@@ -2214,4 +2214,9 @@ export const pl: Record<DictKey, string> = {
   plusTierKinePromo: "Pomijanie płatnej promocji w filmach",
   plusCmpSkipPromo: "Pomiń płatną promocję",
   channelMemberPerks: "Bez reklam w filmach kanału · posty tylko dla członków",
+  oauthOr: "lub",
+  oauthContinue: "Kontynuuj przez {provider}",
+  oauthFailedTitle: "Logowanie nie powiodło się",
+  oauthFailed: "Logowanie przez inną usługę nie powiodło się. Spróbuj ponownie albo zaloguj się e-mailem i hasłem.",
+  oauthTermsNote: "Kontynuując przez Google lub Discord, akceptujesz:",
 };

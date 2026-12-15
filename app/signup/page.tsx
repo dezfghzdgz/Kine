@@ -11,6 +11,7 @@ import Turnstile, { TURNSTILE_SITE_KEY, isCaptchaError, type TurnstileHandle } f
 import { validateUsername } from '@/lib/username';
 import UiIcon from '@/components/UiIcon';
 import { safeInternalLink } from '@/lib/safeLink';
+import OAuthButtons from '@/components/OAuthButtons';
 
 /** "%" a "_" jsou v ILIKE zástupné znaky - jméno se porovnává doslova (bez ohledu na velikost písmen, jako v databázi). */
 function escapeLike(text: string): string {
@@ -224,6 +225,7 @@ export default function SignupPage() {
           <button type="submit" className="signup-submit" disabled={loading || nameFree === false}>
             {loading ? t('creatingAccount') : t('signUpButton')}
           </button>
+          <OAuthButtons mode="signup" />
           <p className="signup-login">
             {t('haveAccount')} <Link href={loginHref}>{t('loginLink')}</Link>
           </p>

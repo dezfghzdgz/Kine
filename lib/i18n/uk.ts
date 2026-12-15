@@ -2214,4 +2214,9 @@ export const uk: Record<DictKey, string> = {
   plusTierKinePromo: "Пропуск платної реклами у відео",
   plusCmpSkipPromo: "Пропустити платну рекламу",
   channelMemberPerks: "Без реклами на відео каналу · дописи лише для учасників",
+  oauthOr: "або",
+  oauthContinue: "Продовжити через {provider}",
+  oauthFailedTitle: "Не вдалося увійти",
+  oauthFailed: "Не вдалося увійти через інший сервіс. Спробуй ще раз або увійди з e-mail і паролем.",
+  oauthTermsNote: "Продовжуючи через Google або Discord, ти погоджуєшся з:",
 };

@@ -2214,4 +2214,9 @@ export const en: Record<DictKey, string> = {
   plusTierKinePromo: "Skip paid promotions in videos",
   plusCmpSkipPromo: "Skip paid promotions",
   channelMemberPerks: "No ads on the channel's videos · members-only posts",
+  oauthOr: "or",
+  oauthContinue: "Continue with {provider}",
+  oauthFailedTitle: "Sign-in did not work",
+  oauthFailed: "Signing in with another service did not work. Try again, or sign in with your email and password.",
+  oauthTermsNote: "By continuing with Google or Discord you agree to the",
 };

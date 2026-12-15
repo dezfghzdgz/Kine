@@ -2214,4 +2214,9 @@ export const de: Record<DictKey, string> = {
   plusTierKinePromo: "Bezahlte Werbung in Videos überspringen",
   plusCmpSkipPromo: "Bezahlte Werbung überspringen",
   channelMemberPerks: "Keine Anzeigen bei den Videos des Kanals · Beiträge nur für Mitglieder",
+  oauthOr: "oder",
+  oauthContinue: "Weiter mit {provider}",
+  oauthFailedTitle: "Anmeldung fehlgeschlagen",
+  oauthFailed: "Die Anmeldung über einen anderen Dienst hat nicht geklappt. Versuch es noch einmal oder melde dich mit E-Mail und Passwort an.",
+  oauthTermsNote: "Wenn du mit Google oder Discord fortfährst, akzeptierst du:",
 };

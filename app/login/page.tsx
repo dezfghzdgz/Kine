@@ -11,6 +11,7 @@ import AuthPitch from '@/components/AuthPitch';
 import UiIcon from '@/components/UiIcon';
 import Turnstile, { TURNSTILE_SITE_KEY, isCaptchaError, type TurnstileHandle } from '@/components/Turnstile';
 import { safeInternalLink } from '@/lib/safeLink';
+import OAuthButtons from '@/components/OAuthButtons';
 
 const LOCK_DURATION_MINUTES = 15;
 
@@ -205,6 +206,7 @@ export default function LoginPage() {
           <button type="submit" className="signup-submit" disabled={loading}>
             {loading ? t('signingIn') : t('login')}
           </button>
+          <OAuthButtons mode="login" />
           <p className="signup-login">
             {t('noAccount')} <Link href={signupHref}>{t('signup')} →</Link>
           </p>

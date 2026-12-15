@@ -3,6 +3,8 @@ import { supabaseServer } from '@/lib/supabaseServer';
 import { refreshFromCloudflare, sweepProcessing } from '@/lib/markVideoReady';
 import { runInBackground } from '@/lib/background';
 import { videoRefFrom } from '@/lib/videoRef';
+import { allowRequest, tooManyRequests } from '@/lib/rateLimit';
+import { clientIpKey } from '@/lib/clientIp';
 
 // Na pozadí může běžet kontrola obsahu (lib/nudityScan.ts) - funkce smí doběhnout až minutu.
 export const maxDuration = 60;
@@ -19,6 +21,10 @@ export const maxDuration = 60;
 // nenašla, nikdo ho nepřepnul na hotové a na Kine nebylo vidět. V odpovědi
 // je i "id" na Kine, ať se ho appka dozví.
 export async function POST(req: NextRequest) {
+  // Bez přihlášení (ptá se i appka do PC a mobil) - proto strop na adresu: každý dotaz se ptá
+  // Cloudflare a bez stropu by šel zneužít k zahlcení. 120 za minutu bohatě stačí i na stránku
+  // Moje videa s víc zpracovávanými videi najednou.
+  if (!allowRequest(`video-status:${clientIpKey(req.headers)}`, 120, 60_000)) return tooManyRequests(20);
   const { videoId } = await req.json().catch(() => ({ videoId: null }));
 
   if (!videoId) {

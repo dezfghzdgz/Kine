@@ -638,6 +638,32 @@ function WatchPageInner() {
   }, [video?.id, mode, playerMode]);
 
   /**
+   * Video do rohu (0163): divák odejde ze stránky obyčejného videa, které hraje (na hlavní stránku,
+   * do kanálu...) - video hraje dál v malém okně v rohu (lib/musicPlayer.tsx openCorner) a jde s ním
+   * prohlížet Kine. Ne při přechodu na jiné video (to hraje samo), ne u živého vysílání a v TV režimu.
+   */
+  useLayoutEffect(() => {
+    if (!video || mode === 'music' || playerMode === 'music') return;
+    const current = video;
+    return () => {
+      const player = playerRef.current;
+      const track = trackFromVideo(current);
+      if (!player || !track || current.status !== 'ready' || document.documentElement.dataset.tv === 'on') return;
+      const at = Number(player.currentTime) || 0;
+      const length = Number(player.duration) || Number(current.duration_seconds) || 0;
+      if (player.paused || player.ended || !(at > 1) || (length > 0 && at >= length - 3)) return;
+      const volume = player.muted ? 0 : Number(player.volume);
+      // Až po přechodu: jen když divák opravdu opustil stránky videa (jiné video v rohu být nemá).
+      window.setTimeout(() => {
+        if (window.location.pathname.startsWith('/watch/')) return;
+        if (Number.isFinite(volume) && Math.abs(volume - musicCommands.now().volume) > 0.01) musicCommands.setVolume(volume);
+        musicCommands.openCorner(track, { startAt: at });
+      }, 0);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [video?.id, mode, playerMode]);
+
+  /**
    * Kdo má zvuk.
    *
    * Dokud je na stránce vidět přehrávač videa, hudba mlčí - a to jako stav,
@@ -652,6 +678,8 @@ function WatchPageInner() {
     // Obyčejná videa a hudba v režimu Video (hraje ji přehrávač stránky). Na Obal ne -
     // tam hraje skladbu právě hudební přehrávač.
     musicCommands.setVideoTakeover(!!video && playerMode !== 'music');
+    // Video, které hrálo v rohu, končí, jakmile se otevře stránka videa (tohle video už naváže samo, jiné ho nahradí).
+    if (video && playerMode !== 'music' && musicCommands.now().corner) musicCommands.stop();
     return () => musicCommands.setVideoTakeover(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [video?.id, playerMode]);
@@ -1091,8 +1119,9 @@ function WatchPageInner() {
    * nic, nebo je skladba skoro na konci.
    */
   function musicStartFor(data: any): { seconds: number; resumed: boolean } | null {
-    if (!data || playbackMode(data) !== 'music') return null;
     const now = musicCommands.now();
+    // Hudba (režim Video), nebo obyčejné video, které hraje v rohu (klik na roh vrátí sem a naváže).
+    if (!data || (playbackMode(data) !== 'music' && !now.corner)) return null;
     if (now.trackId !== data.id || !(now.time > 1)) return null;
     const length = Number(data.duration_seconds) || 0;
     if (length > 0 && now.time >= length - 2) return null;

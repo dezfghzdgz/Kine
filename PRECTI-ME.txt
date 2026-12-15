@@ -1,3 +1,106 @@
+KINE web: kontrola zabezpečení dat + strop na dotazy na stav videa
+(dodávka kine-0165-2026-12-15 - obsahuje i všechno z 0162, 0163 a 0164; ty už nahrávat nemusíš)
+==========================================================================================
+
+CO JE NOVÉ
+- Prošel jsem zabezpečení dat v kódu: všech 60 tabulek má v migracích zapnutou ochranu řádků (RLS),
+  žádné pravidlo nedovoluje zápis komukoli (staré u views_log ruší pozdější migrace), funkce
+  "security definer" mají pevný search_path a všech 91 adres /api jsem prošel na přihlášení / strop.
+  Našel jsem jednu slabinu: /api/videos/status šlo volat bez omezení (každý dotaz se ptá Cloudflare).
+  Teď má strop 120 dotazů za minutu na adresu (app/api/videos/status/route.ts).
+- Nový soubor supabase-kontrola-zabezpeceni.sql: JEN ČTE, nic nemění. Ukáže skutečný stav v tvé
+  databázi (z kódu vidím jen to, co v ní být MÁ - ne, jestli všechny migrace opravdu proběhly).
+
+POSTUP
+1. Rozbal kine-web-0165.zip a obsah přetáhni do GitHubu (Kine) - Commit.
+2. Supabase -> SQL Editor -> New query -> otevři supabase-kontrola-zabezpeceni.sql, zkopíruj celý
+   obsah, vlož, Run. Výsledek (tabulku) mi pošli - klidně jako snímek obrazovky. Nejsou v něm žádná
+   hesla ani klíče, jen názvy tabulek a pravidel.
+3. Google / Discord přihlášení: postup je o oddíl níž (0164), není nutné hned.
+
+KINE web: přihlášení přes Google a Discord (zatím vypnuté, zapneš si ho sám) + doplněná Ochrana osobních údajů
+(dodávka kine-0164-2026-12-15 - obsahuje i všechno z 0162 a 0163; ty už nahrávat nemusíš)
+==========================================================================================
+
+CO JE NOVÉ
+- Přihlášení a registrace umí tlačítka "Pokračovat přes Google" a "Pokračovat přes Discord"
+  (components/OAuthButtons.tsx, lib/oauth.ts, app/auth/callback).
+  DOKUD HO NEZAPNEŠ, NIC SE NEZMĚNÍ - tlačítka se ukážou až po kroku 3 níže.
+- Nový účet přes Google / Discord dostane jméno user_xxxxxxxx (nikdy z e-mailu ani ze jména u Googlu)
+  a jde do průvodce: souhlas s pravidly, výběr obsahu. Přezdívku si člověk vybere sám.
+- V appce Kine do PC se Google nenabízí (Google přihlášení ve vloženém okně odmítá) - tam zůstává
+  Discord a e-mail s heslem.
+- SMS přihlášení tu není schválně (platí se za každou zprávu a zneužívá se).
+- Ochrana osobních údajů (lib/legal.ts, datum 15. 12.): doplněno, co dostaneme při přihlášení přes
+  Google / Discord, a že Kine AI dostává i tvé zadání (styl a napsané přání).
+- Kontrola podmínek: prošel jsem Pravidla, Podmínky a Ochranu údajů proti sobě (věk 13 / 15 / 18,
+  lhůty 14 a 30 dní, poplatek 15 %, Kine AI). Rozpor jsem nenašel; chyběly jen dvě věci výše.
+
+POSTUP
+1. Rozbal kine-web-0164.zip a obsah přetáhni do GitHubu (Kine) - Commit. Hotovo, web běží jako dřív.
+
+AŽ BUDEŠ CHTÍT GOOGLE / DISCORD ZAPNOUT (není to nutné hned)
+2. Supabase -> tvůj projekt -> Authentication -> Sign In / Providers:
+   a) Discord: na discord.com/developers/applications -> New Application -> vlevo OAuth2 ->
+      zkopíruj Client ID a Client Secret -> do "Redirects" vlož adresu, kterou ti Supabase ukáže
+      u Discordu ("Callback URL", končí /auth/v1/callback) -> Save. V Supabase Discord zapni
+      a vlož Client ID a Client Secret -> Save.
+   b) Google: na console.cloud.google.com -> APIs & Services -> Credentials -> Create Credentials ->
+      OAuth client ID -> Web application -> do "Authorized redirect URIs" vlož stejnou Callback URL
+      ze Supabase (u Googlu) -> Create -> zkopíruj Client ID a Client Secret do Supabase -> Save.
+      (Google chce napřed vyplnit "OAuth consent screen": název Kine, e-mail podpory kinesupport@gmail.com.)
+   c) Supabase -> Authentication -> URL Configuration -> Redirect URLs -> přidej:
+      https://www.playkine.com/auth/callback
+   Client Secret patří JEN do Supabase. Nikdy do GitHubu a neposílej ho ani mně.
+3. Vercel -> projekt -> Settings -> Environment Variables -> přidej
+      NEXT_PUBLIC_AUTH_PROVIDERS = google,discord     (nebo jen discord)
+   -> Save -> Deployments -> u posledního "..." -> Redeploy.
+4. Zkus se přihlásit v anonymním okně.
+
+CO JSEM NEMOHL VYZKOUŠET
+- Skutečné přihlášení u Googlu a Discordu (potřebuje jejich klíče). Vyzkoušel jsem: tlačítka se ukážou
+  jen se zapnutou proměnnou, klik vede na správnou adresu Supabase, návrat s chybou ukáže hlášku,
+  v appce do PC není Google. Kdyby se po přihlášení stránka zasekla na "Přihlašuji…", napiš mi to.
+- Video v rohu z 0163 pořád platí: vyzkoušej se skutečným videem.
+
+KINE web: video hraje dál v rohu, když odejdeš ze stránky videa
+(dodávka kine-0163-2026-12-15 - obsahuje i všechno z 0162; 0162 už nahrávat nemusíš)
+==========================================================================================
+
+CO JE NOVÉ
+- Když video hraje a ty odejdeš ze stránky videa (na hlavní stránku, do kanálu, kamkoli mimo jiné
+  video), hraje dál v malém okně vpravo dole a dole je lišta s ovládáním (pauza, posun, zavřít).
+  Klik na okno tě vrátí na stránku videa a video naváže tam, kde bylo.
+  (lib/musicPlayer.tsx openCorner, app/watch/[id]/page.tsx, app/globals.css)
+- Neplatí pro: zastavené nebo skoro dohrané video, přechod na jiné video (to hraje samo), živé
+  vysílání a TV režim. V Safari na iPhonu hraje po odchodu jen zvuk s lištou (obraz v rohu ne).
+- Z 0162: AI stříhá jedno video, přání až 4000 znaků, "Podpořit Kine" dole, tah dolů nenačte stránku.
+
+POSTUP
+1. Rozbal kine-web-0163.zip a obsah přetáhni do GitHubu (Kine) - 8 souborů, Commit.
+
+CO JSEM NEMOHL VYZKOUŠET
+- V prohlížeči se skutečným videem (potřebuje Cloudflare Stream). Web se sestaví a testy prošly, ale
+  samotné přehrávání v rohu vyzkoušej: pusť video, klikni na logo Kine. Kdyby video v rohu nehrálo
+  nebo hrálo dvakrát, napiš mi, co přesně se stalo (a jestli PC / mobil, jaký prohlížeč).
+
+KINE web: AI stříhá jedno video (ne klip po klipu), dlouhá přání, podpora Kine níž, video se tahem dolů nenačte znovu
+(dodávka kine-0162-2026-12-15 - navazuje na 0161, kterou už máš nahranou)
+==========================================================================================
+
+CO JE NOVÉ
+- Kine AI (lib/kineAi.ts): v zadání má, že skládá JEDNO video ze všech klipů (začátek, stavba, vrchol,
+  konec) a že klipy nahrané krátce po sobě ukazují stejnou chvíli - tu má použít jen jednou.
+- Přání hráče ("Popiš, jaké video chceš") může mít až 4000 znaků (dřív 600).
+- Postranní panel: "Podpořit Kine" je dole u "O Kine" a bez zlaté ikony (components/Sidebar.tsx).
+- Stránka videa: tah dolů na mobilu už stránku znovu nenačte (app/globals.css).
+  Video, které po stažení dolů hraje v rohu, i když přejdeš na hlavní stránku, je větší přestavba
+  (přehrávač musí žít mimo stránku videa) - udělám ji v dalším kole.
+
+POSTUP
+1. Rozbal kine-web-0162.zip a obsah přetáhni do GitHubu (Kine) - 6 souborů, Commit.
+2. Nic dalšího - žádná migrace ani nastavení.
+
 KINE web: oprava "Kine AI did not answer" - AI má na odpověď víc času, přetížení zkusí znovu a appce řekne proč
 (dodávka kine-0161-2026-12-11 - navazuje na 0160, kterou už máš nahranou)
 ==========================================================================================

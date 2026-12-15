@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import { chooseNext, choosePrevious, planPreload, planSwap, type Slot, type SlotIndex, type Slots } from './musicSlots';
 import { attachHls, preloadHls, setLowVideo, supportsNativeHls, type Detach } from './hlsAttach';
 import { chooseEngineKind, companionCorrection, customerCodeFromUrl, manifestUrl, type EngineKind } from './streamSource';
@@ -89,7 +90,7 @@ const VOLUME_KEY = 'kine-music-volume';
 export type OpenTrackOptions = { startAt?: number | null; play?: boolean };
 
 /** Co právě hraje - pro stránku videa, která naváže tam, kde hudba je (i se stejnou hlasitostí). */
-export type MusicNow = { trackId: string | null; time: number; playing: boolean; volume: number };
+export type MusicNow = { trackId: string | null; time: number; playing: boolean; volume: number; /** Video hraje v rohu (odchod ze stránky videa). */ corner: boolean };
 
 type MusicCommands = {
   /**
@@ -100,6 +101,11 @@ type MusicCommands = {
   openTrack: (track: MusicTrack, queue?: MusicTrack[], options?: OpenTrackOptions) => void;
   /** Co právě hraje (z ref, bez tikajícího stavu - stránka se kvůli tomu nepřekresluje). */
   now: () => MusicNow;
+  /**
+   * Video v rohu (0163): divák odešel ze stránky videa, které hrálo - hraje dál v malém okně
+   * v rohu a jde s ním prohlížet zbytek Kine. Klik na okno vrátí na stránku videa.
+   */
+  openCorner: (track: MusicTrack, options?: OpenTrackOptions) => void;
   toggle: () => void;
   pause: () => void;
   resume: () => void;
@@ -164,6 +170,8 @@ type MusicState = {
   videoTakeover: boolean;
   /** Obraz přehrávače je zrovna vidět na stránce (režim Video u hudby). */
   engineVisible: boolean;
+  /** Video hraje v rohu (po odchodu ze stránky videa). */
+  corner: boolean;
 };
 
 const EMPTY_STATE: MusicState = {
@@ -178,6 +186,7 @@ const EMPTY_STATE: MusicState = {
   stageId: null,
   videoTakeover: false,
   engineVisible: false,
+  corner: false,
 };
 
 const CommandsContext = createContext<MusicCommands | null>(null);
@@ -252,8 +261,14 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   // Přehrávače žijí přímo v <body> (portál): obraz promítnutý na stránku videa má
   // souřadnice dokumentu a při rolování jede se stránkou sám. Na serveru nic.
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
+  const router = useRouter();
+  const [corner, setCorner] = useState(false);
+  const cornerRef = useRef(false);
+  cornerRef.current = corner;
+  /** Příští openTrack je "do rohu" (openCorner) - jinak každé jiné otevření roh ruší. */
+  const cornerNextRef = useRef(false);
   const engineVisibleRef = useRef(false);
-  engineVisibleRef.current = engineRect !== null;
+  engineVisibleRef.current = engineRect !== null || corner;
   useEffect(() => {
     setPortalHost(document.body);
   }, []);
@@ -509,7 +524,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
     companionDetachRef.current = attachHls(el, manifestUrl(current.cloudflareId, customerCodeRef.current));
   }, []);
 
-  const engineOn = engineRect !== null;
+  const engineOn = engineRect !== null || corner;
 
   // Obraz se stahuje v plné kvalitě jen tehdy, když je vidět (hudba přepnutá na Video).
   // Na obal, jinde na webu a u dopředu načítané skladby stačí nejnižší - šetří data i pásmo.
@@ -622,7 +637,13 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
   // Příkazy se vytvoří jednou a už se nemění - všechno potřebné čtou z ref.
   const commands = useMemo<MusicCommands>(
     () => ({
+      openCorner(nextTrack, options) {
+        cornerNextRef.current = true;
+        this.openTrack(nextTrack, [nextTrack], { ...options, play: true });
+      },
       openTrack(nextTrack, nextQueue, options) {
+        setCorner(cornerNextRef.current);
+        cornerNextRef.current = false;
         if (nextQueue) setQueue(nextQueue);
         const startAt = options && typeof options.startAt === 'number' && Number.isFinite(options.startAt) && options.startAt > 0.5 ? options.startAt : null;
         const play = options?.play !== false;
@@ -659,6 +680,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
           time: Number.isFinite(time) && time > 0 ? time : currentTimeRef.current,
           playing: !!player && !player.paused,
           volume: volumeRef.current,
+          corner: cornerRef.current,
         };
       },
       toggle() {
@@ -706,6 +728,7 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
         setCurrentTime(0);
         setDuration(0);
         setEngineRect(null);
+        setCorner(false);
       },
       next() {
         const choice = nextChoiceRef.current ?? pickNext();
@@ -923,8 +946,9 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
       stageId,
       videoTakeover,
       engineVisible: engineRect !== null,
+      corner,
     }),
-    [track, queue, playing, currentTime, duration, volume, repeat, shuffle, stageId, videoTakeover, engineRect]
+    [track, queue, playing, currentTime, duration, volume, repeat, shuffle, stageId, videoTakeover, engineRect, corner]
   );
 
   return (
@@ -936,6 +960,26 @@ export function MusicPlayerProvider({ children }: { children: React.ReactNode })
             <>
               {slots.map((slot, i) => {
                 if (!slot.track) return null;
+                // V rohu: pevné malé okno vpravo dole (nad lištou přehrávače), klik vrátí na stránku videa.
+                const inCorner = i === active && corner && engineRect === null && !videoTakeover;
+                if (inCorner && kind === 'video') {
+                  return (
+                    <video
+                      key={slot.key}
+                      ref={i === 0 ? bindSlot0 : bindSlot1}
+                      className="music-engine-frame music-engine-frame-corner"
+                      preload="auto"
+                      muted={slot.muted ?? false}
+                      title={slot.track.title}
+                      playsInline
+                      poster={slot.track.thumbnail ?? undefined}
+                      onClick={() => {
+                        // Přechod uvnitř appky (ne nové načtení) - stránka videa naváže tam, kde roh hraje.
+                        router.push(`/watch/${slot.track!.id}`);
+                      }}
+                    />
+                  );
+                }
                 const onscreen = i === active && engineRect !== null && kind === 'video';
                 const props = {
                   // Nová skladba = nový prvek. Klíč slotu se mění s každou skladbou,

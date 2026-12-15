@@ -301,14 +301,6 @@ export default function Sidebar() {
             <span className="sidebar-label">{t('goLiveLink')}</span>
           </Link>
         )}
-        {/* Podpora Kine (platba) - až poběží placení (lib/payments.ts). I bez přihlášení
-            (dar je pak anonymní), ať je „Podpořit Kine“ vidět pro všechny. */}
-        {PAYMENTS_ENABLED && (
-          <Link href="/donate" className={`sidebar-link ${pathname === '/donate' ? 'active' : ''}`} title={t('donateSidebarLabel')}>
-            <DonateIcon />
-            <span className="sidebar-label">{t('donateSidebarLabel')}</span>
-          </Link>
-        )}
         {isModerator && (
           <Link href="/reports" className={`sidebar-link ${pathname === '/reports' ? 'active' : ''}`} title={t('reportsPageTitle')}>
             <UiIcon name="flag" size={20} />
@@ -362,6 +354,15 @@ export default function Sidebar() {
           </Link>
         )}
         {/* Co je Kine a naše appky - pro každého, i nepřihlášeného. */}
+        {/* 0162: až dole u "O Kine" a bez zlaté ikony - nahoře mezi hlavními odkazy působila vlezle.
+            Podpora Kine (platba) - až poběží placení (lib/payments.ts). I bez přihlášení
+            (dar je pak anonymní), ať je „Podpořit Kine“ vidět pro všechny. */}
+        {PAYMENTS_ENABLED && (
+          <Link href="/donate" className={`sidebar-link ${pathname === '/donate' ? 'active' : ''}`} title={t('donateSidebarLabel')}>
+            <DonateIcon />
+            <span className="sidebar-label">{t('donateSidebarLabel')}</span>
+          </Link>
+        )}
         <Link href="/about" className={`sidebar-link sidebar-about ${pathname === '/about' ? 'active' : ''}`} title={t('aboutLink')}>
           <AboutIcon />
           <span className="sidebar-label">{t('aboutLink')}</span>

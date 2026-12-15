@@ -2214,4 +2214,9 @@ export const sk: Record<DictKey, string> = {
   plusTierKinePromo: "Preskakovanie platenej propagácie vo videách",
   plusCmpSkipPromo: "Preskočiť platenú propagáciu",
   channelMemberPerks: "Bez reklám na videách kanála · príspevky len pre členov",
+  oauthOr: "alebo",
+  oauthContinue: "Pokračovať cez {provider}",
+  oauthFailedTitle: "Prihlásenie sa nepodarilo",
+  oauthFailed: "Prihlásenie cez inú službu sa nepodarilo. Skús to znova, alebo sa prihlás e-mailom a heslom.",
+  oauthTermsNote: "Pokračovaním cez Google alebo Discord súhlasíš s:",
 };

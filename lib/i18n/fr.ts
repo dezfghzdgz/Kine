@@ -2214,4 +2214,9 @@ export const fr: Record<DictKey, string> = {
   plusTierKinePromo: "Passer la promotion payante dans les vidéos",
   plusCmpSkipPromo: "Passer la promotion payante",
   channelMemberPerks: "Pas de pub sur les vidéos de la chaîne · posts réservés aux membres",
+  oauthOr: "ou",
+  oauthContinue: "Continuer avec {provider}",
+  oauthFailedTitle: "La connexion a échoué",
+  oauthFailed: "La connexion via un autre service a échoué. Réessaie ou connecte-toi avec ton e-mail et ton mot de passe.",
+  oauthTermsNote: "En continuant avec Google ou Discord, tu acceptes :",
 };

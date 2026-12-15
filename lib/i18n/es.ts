@@ -2214,4 +2214,9 @@ export const es: Record<DictKey, string> = {
   plusTierKinePromo: "Saltar la promoción pagada en los vídeos",
   plusCmpSkipPromo: "Saltar promoción pagada",
   channelMemberPerks: "Sin anuncios en los vídeos del canal · publicaciones solo para miembros",
+  oauthOr: "o",
+  oauthContinue: "Continuar con {provider}",
+  oauthFailedTitle: "No se pudo iniciar sesión",
+  oauthFailed: "No se pudo iniciar sesión con otro servicio. Inténtalo de nuevo o entra con tu correo y contraseña.",
+  oauthTermsNote: "Al continuar con Google o Discord aceptas:",
 };

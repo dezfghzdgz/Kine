@@ -4365,6 +4365,34 @@ button.top-bar-search-everywhere:hover:not(:disabled) {
    Prvek zůstává tam, kde je - jen se posune přes místo, které mu
    stránka vyhradila. Nic se nenačítá znovu a zvuk nepřeskočí.
    Souřadnice dosazuje lib/musicPlayer.tsx. */
+/* Video v rohu (0163): po odchodu ze stránky videa hraje dál vpravo dole, nad lištou přehrávače. */
+.music-engine-frame-corner {
+  position: fixed;
+  left: auto;
+  top: auto;
+  right: 16px;
+  bottom: 92px;
+  width: min(340px, 46vw);
+  height: auto;
+  aspect-ratio: 16 / 9;
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.55);
+  z-index: 149;
+}
+@media (max-width: 640px) {
+  .music-engine-frame-corner {
+    right: 8px;
+    bottom: 132px;
+    width: 46vw;
+  }
+}
+html[data-tv="on"] .music-engine-frame-corner {
+  display: none;
+}
+
 .music-engine-frame-onscreen {
   /* Souřadnice dokumentu (lib/musicPlayer.tsx - portál do <body>): při rolování jede obraz se stránkou sám. */
   position: absolute;
@@ -10407,7 +10435,12 @@ html[data-calm="1"] *:not([class*="spin"])::after {
 }
 
 .sidebar-icon-donate {
-  color: #f5c542;
+  color: inherit;
+  opacity: 0.8;
+}
+/* Stránka videa: tah dolů nahoře nesmí stránku znovu načíst (video by začalo od začátku). */
+html:has(.player-dock) {
+  overscroll-behavior-y: contain;
 }
 
 /* Statistiky přehrávání (components/PlaybackStats.tsx) - jako "statistiky pro nerdy" na YouTube. */
@@ -18530,3 +18563,12 @@ html {
 }
 .studio-flag-extra { padding: 4px 10px 8px 36px; }
 @media (max-width: 560px) { .studio-flag-extra { padding-left: 10px; } }
+
+/* Přihlášení přes Google / Discord (components/OAuthButtons.tsx) - jen když je zapnuté. */
+.oauth-box { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.oauth-or { display: flex; align-items: center; gap: 10px; color: var(--text-faint, #8a8a93); font-size: 12px; }
+.oauth-or::before, .oauth-or::after { content: ''; flex: 1; height: 1px; background: var(--border, rgba(255, 255, 255, 0.1)); }
+.oauth-btn { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 12px; border-radius: var(--radius-pill); border: 1px solid var(--border, rgba(255, 255, 255, 0.14)); background: transparent; color: inherit; font-weight: 600; cursor: pointer; }
+.oauth-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.06); }
+.oauth-btn:disabled { opacity: 0.6; cursor: default; }
+.oauth-terms { margin: 0; text-align: center; }

@@ -2220,6 +2220,11 @@ export const cs = {
   plusTierKinePromo: "Přeskakování placené propagace ve videích",
   plusCmpSkipPromo: "Přeskočit placenou propagaci",
   channelMemberPerks: "Bez reklam na videích kanálu · příspěvky jen pro členy",
+  oauthOr: "nebo",
+  oauthContinue: "Pokračovat přes {provider}",
+  oauthFailedTitle: "Přihlášení se nepovedlo",
+  oauthFailed: "Přihlášení přes jinou službu se nepovedlo. Zkus to znovu, nebo se přihlas e-mailem a heslem.",
+  oauthTermsNote: "Pokračováním přes Google nebo Discord souhlasíš s:",
 } as const;
 
 export type DictKey = keyof typeof cs;
