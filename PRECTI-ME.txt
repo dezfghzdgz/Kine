@@ -1,3 +1,33 @@
+KINE web: nová stránka O Kine - mění se při sjíždění dolů, dá se na ní hrát (+ přechody pro Kine AI)
+(dodávka kine-0169-2026-12-17 - obsahuje i 0167 a 0168; 0166 už máš nahranou)
+==========================================================================================
+
+CO JE NOVÉ
+- Stránka O Kine (/about) je předělaná pro nově příchozí:
+  1. Úvod přes celou obrazovku - karty videí letí z dálky k tobě a uhýbají za myší, obří nadpis.
+  2. Příběh ve 4 kapitolách (Videa, Sparks, Živě, Klipy): obrazovka stojí na místě a při sjíždění
+     se mění - z videa se stane úzký Spark se srdíčky, pak živé vysílání s chatem, pak klip na F9.
+  3. Velký text, který se rozsvěcí slovo po slovu, jak sjíždíš.
+  4. "Zmáčkni F9" - malá střelnice: sestřelíš terče, zmáčkneš F9 (nebo tlačítko), blikne to a klip
+     s náhledem přistane na poličce. F9 stránka bere jen ve chvíli, kdy je ukázka vidět.
+  5. Výběr barvy - kliknutím se přebarví celá stránka (jen tady, nikam se to neukládá).
+  6. Karty "Co děláme" se naklání za myší a svítí pod ní; appky a závěr najíždějí postupně.
+- Nic se nestahuje (žádné obrázky, videa ani knihovny) - všechno je nakreslené v CSS a na plátně.
+  Žádná vymyšlená čísla ani recenze; texty říkají jen to, co Kine opravdu umí. 8 jazyků.
+- Kdo má ve Windows / telefonu zapnuté "omezit animace", dostane klidnou verzi bez létání.
+- Soubory: app/about/page.tsx, app/globals.css (konec souboru, třídy .ab-…), lib/i18n/*.ts.
+- Z 0168: Kine AI smí použít nové přechody a černou obrazovku s nápisem (pro Clipper 0.33.0).
+- Z 0167: zadání hráče je pro AI hlavní věc, pravidla "stříhej jako člověk".
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+2. Otevři www.playkine.com/about na počítači i na mobilu a sjeď dolů.
+
+CO JSEM VYZKOUŠEL / NEMOHL
+- Vyzkoušeno v prohlížeči (počítač 1440 px i mobil 390 px): kapitoly se přepínají, F9 uloží klip,
+  barva se změní, nic nezůstane schované, žádná chyba skriptu.
+- Nevyzkoušeno: jak plynule to běží na slabém telefonu a v Safari na iPhonu - mrkni na to.
+
 KINE web: Kine AI umí nové přechody a černou obrazovku s nápisem (pro Kine Clipper 0.33.0)
 (dodávka kine-0168-2026-12-17 - obsahuje i 0167; 0166 už máš nahranou)
 ==========================================================================================
