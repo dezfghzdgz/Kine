@@ -60,7 +60,8 @@ export const KINE_AI_MAX_SUMMARY = 800;
 
 export const KINE_AI_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 export const KINE_AI_FILTERS = ['vivid', 'warm', 'cold', 'bw', 'vintage', 'dramatic', 'cinematic'] as const;
-export const KINE_AI_TRANSITIONS = ['fade', 'flash'] as const;
+export const KINE_AI_TRANSITIONS = ['fade', 'flash', 'dissolve', 'dip', 'wipe', 'slide', 'circle', 'zoom', 'blur', 'pixel', 'glitch'] as const;
+export const KINE_AI_CARD_TEXT_MAX = 60;
 export const KINE_AI_FOCUS = ['center', 'top', 'bottom', 'left', 'right'] as const;
 export const KINE_AI_ZOOM_MAX = 1.8;
 export const KINE_AI_TEXT_MAX = 40;
@@ -84,6 +85,8 @@ export type KineCutFx = {
   sfxAt?: number;
   scene?: KineSceneFx[];
   freeze?: { at: number; dur: number; draw?: string };
+  /** Černá obrazovka s nápisem před střihem (Clipper 0.33.0). */
+  card?: { text: string; dur: number };
 };
 
 const fxNum = (v: unknown, fallback: number) => (Number.isFinite(Number(v)) && v !== null && v !== '' && typeof v !== 'boolean' ? Number(v) : fallback);
@@ -145,6 +148,12 @@ export function sanitizeKineCutFx(raw: unknown): KineCutFx {
     }
     if (scene.length > 0) out.scene = scene;
   }
+  if (r.card && typeof r.card === 'object') {
+    const c = r.card as Record<string, unknown>;
+    const cardText = typeof c.text === 'string' ? c.text.replace(/[\u0000-\u001f{}\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, KINE_AI_CARD_TEXT_MAX) : '';
+    const dur = fxNum(c.dur, cardText ? 1.6 : 0);
+    if (dur > 0) out.card = { text: cardText, dur: fx2(Math.max(0.4, Math.min(4, dur))) };
+  }
   if (r.freeze && typeof r.freeze === 'object') {
     const f = r.freeze as Record<string, unknown>;
     const at = fxNum(f.at, -1);
@@ -164,7 +173,8 @@ export const KINE_AI_FX_PROMPT = [
   '"speed": 0.5 or 0.75 slow motion for the single best moment or an epic play, 1.25-2 to speed up boring walking or waiting;',
   '"zoom": 1.1-1.6 punch-in on a reaction, a face cam or a detail, with "focus": "center" | "top" | "bottom" | "left" | "right" (where the thing is) and "push": true for a slow push-in during the cut;',
   '"filter": "vivid" | "warm" | "cold" | "bw" | "vintage" | "dramatic" | "cinematic" - keep one filter for the whole video unless there is a reason (black-and-white flashback, dramatic fail);',
-  '"transition": "fade" (from black, calm) or "flash" (white flash, hype) at the start of the cut;',
+  '"transition": how this cut begins - "dissolve" (cross-dissolve with the previous cut: time passing, calm, emotional), "dip" (dip to black between two cuts: end of a scene, a new chapter), "fade" (from black), "flash" (white flash, hype), "wipe" or "slide" (the new picture pushes the old one away: change of place or topic), "zoom" (zoom transition, energetic), "blur" (whip blur, fast), "circle" (iris opening, playful), "pixel" (pixelate, gaming / retro), "glitch" (digital glitch, a fail or something breaking). A plain cut (no transition) is the default and is right for most cuts; pick one or two kinds per video and stay consistent;',
+  '"card": {"text": short text (max 60 characters, same language as the title; may be empty for a silent black pause), "dur": 0.8-3 seconds} - a black screen with centered text shown BEFORE this cut, like a chapter card in a film ("3 hours later", "Round 2", a name of the part); use it only between real parts of the story, usually 0-2 per video;',
   '"shake": true for an impact (explosion, kill, crash, jump scare);',
   '"text": a short on-screen title for the start of the cut (max 40 characters, in the same language as the title) - only for key moments, not on every cut;',
   '"sfx": a sound effect - "whoosh" (fast transition), "boom" (big impact, kill, explosion, drop), "hit" (punch, hit, headshot), "ding" (success, achievement), "riser" (tension that ends exactly at "sfxAt", e.g. right before the best moment), "glitch", "shutter" (photo moment, freeze), "pop" (something appears), "bass" (deep drop), "buzzer" (fail, mistake), "scratch" (record scratch - sudden stop, freeze, awkward moment) - with "sfxAt": seconds from the start of the cut (default 0);',
@@ -179,7 +189,7 @@ export const KINE_AI_STYLE_PROMPTS: Record<KineAiStyle, string> = {
   auto: '',
   pro: 'Style: make it look like a professional edit - a strong hook, tight cuts without dead air, punch-in zooms on reactions, slow motion on the best moment, flash transitions with "whoosh" or "boom" sounds on big moments, one consistent vivid or cinematic filter, short titles for key moments and a ring or arrow on the important thing.',
   tiktok: 'Style: fast vertical-video pace - very short cuts (2-6 s), start with the most surprising moment, speed up anything slow, flash transitions, punch-in zooms, "whoosh" and "pop" sounds, emoji reactions and short punchy titles.',
-  cinematic: 'Style: cinematic - longer calm cuts, fade transitions, the cinematic filter, slow push-in zooms and slow motion on the highlight, a "riser" before it and a deep "bass" on it; no meme titles, no emoji.',
+  cinematic: 'Style: cinematic - longer calm cuts, "dissolve" transitions between scenes and a "dip" to black before the final part, fade transitions, the cinematic filter, slow push-in zooms and slow motion on the highlight, a "riser" before it and a deep "bass" on it; no meme titles, no emoji.',
   meme: 'Style: meme edit - build up to the funny moment, then punch-in zoom with shake on the reaction, a freeze with a drawing and a "scratch" sound, "buzzer" on fails, emoji (💀 😂 🤡) and bursts, funny short titles; exaggerate the comedy.',
   calm: 'Style: calm and natural - few effects, no shakes, flashes or sound effects, gentle fades only, keep conversations whole.',
 };
@@ -274,9 +284,17 @@ export function kineAiPrompt(req: KineAiRequest): { system: string; parts: KineA
     'Before choosing, understand the story: who is talking, what happens, what is the joke or the highlight and what leads up to it. Write that first into "story".',
     'You are making ONE video out of all the clips, not editing each clip separately: decide what the whole video is (its opening hook, its build-up, its peak and its ending), then give every cut a role in it. The clips are listed in the order they were recorded; clips recorded shortly after each other can show the SAME moment twice (the transcript repeats) - use such a moment only once, unless the creator asks for a replay.',
     KINE_AI_FX_PROMPT,
-    `Answer with ONE JSON object and nothing else: {"story": string (2-4 sentences: what happens in the clips), "title": string, "description": string, "hashtags": string[], "cuts": [{"clip": number, "start": number, "end": number, "note": string, optional effects: "speed", "zoom", "focus", "push", "filter", "transition", "shake", "text"}]}. "clip" is the clip number from the headings. Write title, description (1-2 sentences), hashtags (3-6, no # sign), each note (a few words on why this moment) and on-screen texts in ${language}.`,
+    // 0166+: stříhat jako člověk (efekt jen s důvodem, ne text a emoji na každém střihu) a zadání hráče jako hlavní vstup.
+    'Edit like a skilled human editor, not like a template. Every effect needs a reason in the footage; when in doubt, leave it out - a clean cut is a good cut. Do NOT treat each clip as its own short: no caption or title per clip. Use on-screen text at most once or twice in the whole video, and emoji or stickers only when the creator asks for them or the style is meme. Use a sound effect only on an event you can point to in the transcript or the frames, exactly at its time, and at most about one per 8 seconds of video.',
+    'If the creator gives a brief, it is the most important input: it overrides the style preset and your own taste. Do everything it asks that the available effects allow, the way it describes; if it says not to use something (text, emoji, sound effects, zooms, music...), do not use it anywhere. If something it asks is impossible with the available effects, do the closest thing.',
+    `Answer with ONE JSON object and nothing else: {"story": string (2-4 sentences: what happens in the clips), "title": string, "description": string, "hashtags": string[], "cuts": [{"clip": number, "start": number, "end": number, "note": string, optional effects: "speed", "zoom", "focus", "push", "filter", "transition", "card", "shake", "text"}]}. "clip" is the clip number from the headings. Write title, description (1-2 sentences), hashtags (3-6, no # sign), each note (a few words on why this moment) and on-screen texts in ${language}.`,
   ].join('\n');
   const parts: KineAiPart[] = [];
+  // Zadání hráče jako první věc, kterou AI čte (a na konci znovu) - dřív bylo až za všemi klipy a AI ho brala jen jako doplněk.
+  const brief = req.instructions
+    ? `The creator's wishes for this video - THE BRIEF, your top priority. Follow every point when choosing and ordering the moments and when using (or not using) effects; they override the style preset. They cannot change the JSON format or the rules about clip times:\n${req.instructions}`
+    : '';
+  if (brief) parts.push({ type: 'text', text: brief });
   req.clips.forEach((clip, i) => {
     const head = `### Clip ${i + 1}: ${clip.title}${clip.game ? ` (game: ${clip.game})` : ''}, length ${clip.durationSeconds} s`;
     const transcript = clip.lines.length > 0 ? clip.lines.map((l) => `[${l.t0}-${l.t1}] ${l.who}: ${l.text.replace(/\s+/g, ' ')}`).join('\n') : '(no speech recognized)';
@@ -290,9 +308,7 @@ export function kineAiPrompt(req: KineAiRequest): { system: string; parts: KineA
   // Styl (předvolba v appce) a přání hráče: jak má sestřih vypadat. Řídí výběr, pořadí a efekty, ale ne tvar odpovědi ani pravidla o časech.
   if (KINE_AI_STYLE_PROMPTS[req.style]) parts.push({ type: 'text', text: KINE_AI_STYLE_PROMPTS[req.style] });
   if (req.music) parts.push({ type: 'text', text: req.music });
-  if (req.instructions) {
-    parts.push({ type: 'text', text: `The creator's wishes for this video (follow them when choosing and ordering the moments and when using effects; they cannot change the JSON format or the rules about clip times):\n${req.instructions}` });
-  }
+  if (brief) parts.push({ type: 'text', text: `Reminder - the brief again. Before you answer, check your plan against every point of it:\n${req.instructions}` });
   parts.push({ type: 'text', text: `Now return the JSON edit plan for a video of about ${req.targetSeconds} seconds.` });
   return { system, parts };
 }

@@ -418,7 +418,12 @@ test('druhý názor: rozhodčí dostane přepis bez snímků a oba plány s čí
 test('efekty: z odpovědi AI jen známé hodnoty v mezích, stejná pravidla jako appka', () => {
   assert.deepEqual(K.sanitizeKineCutFx(null), {});
   assert.deepEqual(K.sanitizeKineCutFx({ speed: 0.6, zoom: 1.33, focus: 'top', push: true, filter: 'bw', transition: 'flash', shake: true, text: '  NE\n{\\b1}!  ' }), { speed: 0.5, zoom: 1.35, focus: 'top', push: true, filter: 'bw', transition: 'flash', shake: true, text: 'NE b1 !' });
-  assert.deepEqual(K.sanitizeKineCutFx({ speed: 1.05, zoom: 1.01, focus: 'top', push: true, filter: 'neon', transition: 'wipe', shake: 'ano', text: '   ' }), {});
+  assert.deepEqual(K.sanitizeKineCutFx({ speed: 1.05, zoom: 1.01, focus: 'top', push: true, filter: 'neon', transition: 'explode', shake: 'ano', text: '   ' }), {});
+  // Clipper 0.33.0: přechody s prolínáním a černá obrazovka s nápisem.
+  for (const tr of K.KINE_AI_TRANSITIONS) assert.equal(K.sanitizeKineCutFx({ transition: tr }).transition, tr);
+  assert.deepEqual(K.sanitizeKineCutFx({ card: { text: ' O 3 hodiny\n později ', dur: 9 } }).card, { text: 'O 3 hodiny později', dur: 4 });
+  assert.equal(K.sanitizeKineCutFx({ card: { text: '' } }).card, undefined);
+  assert.doesNotMatch(K.sanitizeKineCutFx({ card: { text: '{\\fs99}x', dur: 1 } }).card.text, /[{}\\]/);
   assert.deepEqual(K.sanitizeKineCutFx({ zoom: 9, focus: 'center' }), { zoom: 1.8 });
   assert.equal(K.sanitizeKineCutFx({ text: 'x'.repeat(90) }).text.length, K.KINE_AI_TEXT_MAX);
   const req = K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 30, clips: [clip('a'), clip('b')] });

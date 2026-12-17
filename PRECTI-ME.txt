@@ -1,3 +1,43 @@
+KINE web: Kine AI umí nové přechody a černou obrazovku s nápisem (pro Kine Clipper 0.33.0)
+(dodávka kine-0168-2026-12-17 - obsahuje i 0167; 0166 už máš nahranou)
+==========================================================================================
+
+CO JE NOVÉ
+- Kine AI smí u střihu zvolit nové přechody: prolínačka (dissolve), přes černou (dip), stírání (wipe),
+  odsunutí (slide), kruh (circle), zoom, rozmazání (blur), pixely (pixel), glitch - a černou obrazovku
+  s nápisem před střihem ("card": text + délka). Vyrábí je Kine Clipper od 0.33.0; server jen dovolí
+  AI je použít a zkontroluje, co AI vrátila. (lib/kineAi.ts: KINE_AI_TRANSITIONS, KINE_AI_FX_PROMPT, card)
+- Z 0167: zadání hráče je pro AI hlavní věc (na začátku i na konci), pravidla "stříhej jako člověk".
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+2. Starší Clipper (do 0.32.0) nové přechody nezná a prostě je vynechá (udělá obyčejný střih) - nic
+   se nerozbije. Nejlíp nahrát web i Clipper 0.33.0 zároveň.
+
+CO JSEM NEMOHL VYZKOUŠET
+- Jak často a jak vkusně AI nové přechody použije - to ukáže jen AI na tvých klipech.
+
+KINE web: Kine AI bere zadání hráče jako hlavní věc a stříhá střídměji
+(dodávka kine-0167-2026-12-17 - navazuje na 0166, kterou už máš nahranou)
+==========================================================================================
+
+CO JE NOVÉ
+- Zadání hráče ("Popiš, jaké video chceš") dostane AI jako PRVNÍ věc a na konci znovu s pokynem
+  "zkontroluj plán proti každému bodu". Má přednost před stylem i vkusem AI. Dřív bylo až za všemi
+  klipy a AI ho brala jen jako doplněk. (lib/kineAi.ts kineAiPrompt)
+- Nová pravidla pro AI: stříhat jako člověk - efekt jen když má důvod v záběru; nebrat každý klip jako
+  vlastní short (žádný nadpis u každého klipu); text na obraze nejvýš jednou dvakrát za celé video;
+  emoji jen na přání nebo ve stylu Meme; zvukový efekt jen na událost, kterou jde ukázat, nejvýš asi
+  jeden za 8 vteřin.
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+   Platí hned pro všechny verze appky (zadání skládá server).
+
+CO JSEM NEMOHL VYZKOUŠET
+- Jak moc se tím skutečný střih zlepší - to ukáže jen AI na tvých klipech. Testy ověřují, že zadání
+  je na správném místě a pravidla v něm jsou. Zkus stejných 15 klipů se stejným přáním jako minule.
+
 KINE web: OPRAVA vysílání ("deleteRecordingAfterDays must be between 30 and 1096") + hudba na Kine (Klipy Plus)
 (dodávka kine-0166-2026-12-15 - obsahuje i všechno z 0162 až 0165; ty už nahrávat nemusíš)
 ==========================================================================================
