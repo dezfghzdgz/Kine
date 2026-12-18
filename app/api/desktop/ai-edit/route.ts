@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { allowRequest, tooManyRequests } from '@/lib/rateLimit';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { outdatedAppResponse } from '@/lib/desktopGate';
-import { KINE_AI_MAX_BODY_BYTES, kineAiJudgePrompt, kineAiPrompt, parseKinePlan, sanitizeKineAiRequest, type KineAiPlan } from '@/lib/kineAi';
+import { KINE_AI_MAX_BODY_BYTES, kineAiJudgePrompt, kineAiPlanThinking, kineAiPrompt, parseKinePlan, sanitizeKineAiRequest, type KineAiPlan } from '@/lib/kineAi';
 import { aiFailureCode, callKineAi, callKineAiChain, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
 
 export const dynamic = 'force-dynamic';
@@ -68,6 +68,8 @@ export async function POST(req: NextRequest) {
 
   // Výběr momentů chce trochu přemýšlení, ale ne nejvyšší (pomalejší a dražší) - "medium".
   const prompt = kineAiPrompt(request);
+  // Velké zadání nebo druhý pokus appky: méně přemýšlení, ať se plán stihne do limitu.
+  const thinking = kineAiPlanThinking(request);
   const accept = (text: string) => parseKinePlan(text, request);
   let plan: KineAiPlan | null = null;
   let answered = false;
@@ -78,8 +80,8 @@ export async function POST(req: NextRequest) {
   if (second) {
     // Druhý názor: oba plány naráz (každý nejvýš ~75 s), pak rozhodnutí, když na něj zbude čas.
     const [a, b] = await Promise.all([
-      callKineAiChain(state.chains.plan, prompt, { thinking: 'medium', maxOutputTokens: 16000, deadline: started + 78_000, accept }),
-      callKineAi(second, prompt, { thinking: 'medium', maxOutputTokens: 16000, timeoutMs: 75_000 }),
+      callKineAiChain(state.chains.plan, prompt, { thinking, maxOutputTokens: 16000, deadline: started + 78_000, accept }),
+      callKineAi(second, prompt, { thinking, maxOutputTokens: 16000, timeoutMs: 75_000 }),
     ]);
     if (!a.ok) failure = { status: a.status, timeout: a.timeout };
     inputTokens += a.inputTokens + (b.ok ? b.inputTokens : 0);
@@ -97,7 +99,7 @@ export async function POST(req: NextRequest) {
     if (!a.ok && planB) usedProvider = second.provider;
   } else {
     // Přemýšlení se počítá do výstupních tokenů - 16 000, ať na plán s efekty zbude místo.
-    const result = await callKineAiChain(state.chains.plan, prompt, { thinking: 'medium', maxOutputTokens: 16000, deadline, accept });
+    const result = await callKineAiChain(state.chains.plan, prompt, { thinking, maxOutputTokens: 16000, deadline, accept });
     if (!result.ok) failure = { status: result.status, timeout: result.timeout };
     inputTokens += result.inputTokens;
     outputTokens += result.outputTokens;

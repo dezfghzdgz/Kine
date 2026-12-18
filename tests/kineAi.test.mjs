@@ -420,6 +420,17 @@ test('efekty: z odpovědi AI jen známé hodnoty v mezích, stejná pravidla jak
   assert.deepEqual(K.sanitizeKineCutFx(null), {});
   assert.deepEqual(K.sanitizeKineCutFx({ speed: 0.6, zoom: 1.33, focus: 'top', push: true, filter: 'bw', transition: 'flash', shake: true, text: '  NE\n{\\b1}!  ' }), { speed: 0.5, zoom: 1.35, focus: 'top', push: true, filter: 'bw', transition: 'flash', shake: true, text: 'NE b1 !' });
   assert.deepEqual(K.sanitizeKineCutFx({ speed: 1.05, zoom: 1.01, focus: 'top', push: true, filter: 'neon', transition: 'explode', shake: 'ano', text: '   ' }), {});
+  // 0171: velké zadání a druhý pokus appky = méně přemýšlení, ať se plán stihne do limitu.
+  {
+    const clip = (n, seconds = 30) => ({ id: 'c' + n, title: 'k', durationSeconds: seconds, lines: [], frames: [] });
+    const req = (o) => ({ language: 'cs', targetSeconds: 60, clips: [clip(1), clip(2)], instructions: '', style: 'auto', music: '', ...o });
+    assert.equal(K.kineAiPlanThinking(req({})), 'medium');
+    assert.equal(K.kineAiPlanThinking(req({ fast: true })), 'low');
+    assert.equal(K.kineAiPlanThinking(req({ targetSeconds: 180 })), 'low');
+    assert.equal(K.kineAiPlanThinking(req({ clips: Array.from({ length: 6 }, (_, i) => clip(i, 120)) })), 'low');
+    assert.equal(K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 60, fast: true, clips: [{ id: 'a', title: 'x', durationSeconds: 20, lines: [] }] })?.fast, true);
+    assert.equal(K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 60, fast: 'yes', clips: [{ id: 'a', title: 'x', durationSeconds: 20, lines: [] }] })?.fast, undefined);
+  }
   // Clipper 0.34.0: řádek "audio" (přesné časy ze zvuku) projde kontrolou vstupu a zadání ho AI vysvětlí.
   assert.match(K.KINE_AI_MOMENTS_PROMPT, /Lines from "audio" are measurements/);
   // Clipper 0.33.0: přechody s prolínáním a černá obrazovka s nápisem.

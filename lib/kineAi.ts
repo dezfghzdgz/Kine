@@ -48,7 +48,8 @@ export type KineAiFrame = { t: number; jpeg: string };
 /** `summary` = co se v klipu děje (od AI, která video zhlédla - Kine AI Pro); prázdné = nevíme. */
 export type KineAiClip = { id: string; title: string; game: string | null; durationSeconds: number; lines: KineAiLine[]; frames: KineAiFrame[]; summary: string };
 /** `music` = popis hudby pod sestřihem od appky (tempo, doby, drop - text, žádný zvuk). */
-export type KineAiRequest = { language: string; targetSeconds: number; clips: KineAiClip[]; instructions: string; style: KineAiStyle; music: string };
+/** `fast` = appka to zkouší podruhé po vypršení času - odpovědět rychleji (méně přemýšlení). */
+export type KineAiRequest = { language: string; targetSeconds: number; clips: KineAiClip[]; instructions: string; style: KineAiStyle; music: string; fast?: boolean };
 export const KINE_AI_MAX_MUSIC = 2000;
 /** Nejkratší střih v plánu - střihy do rytmu hudby bývají jen doba (~0,5 s). */
 export const KINE_AI_MIN_PLAN_CUT_SECONDS = 0.4;
@@ -168,6 +169,18 @@ export function sanitizeKineCutFx(raw: unknown): KineCutFx {
 }
 
 /** Co AI smí u střihu nastavit (stejný text jako v appce). */
+/**
+ * Kolik má AI nad plánem přemýšlet. Na plán je nejvýš ~110 s (limit funkce na serveru): velké
+ * zadání (dlouhý cíl, hodně snímků, hodně materiálu) s "medium" přemýšlením čas přetáhlo a hráč
+ * dostal "Kine AI did not finish in time". Velké zadání a druhý pokus appky proto jedou s "low".
+ */
+export function kineAiPlanThinking(req: KineAiRequest): 'low' | 'medium' {
+  const frames = req.clips.reduce((sum, c) => sum + c.frames.length, 0);
+  const seconds = req.clips.reduce((sum, c) => sum + c.durationSeconds, 0);
+  const lines = req.clips.reduce((sum, c) => sum + c.lines.length, 0);
+  return req.fast || req.targetSeconds >= 150 || frames > 48 || seconds > 480 || lines > 400 ? 'low' : 'medium';
+}
+
 /** Co znamenají řádky "audio" (stejná věta je v appce: src/shared/aiMoments.ts MOMENTS_PROMPT). */
 export const KINE_AI_MOMENTS_PROMPT =
   'Lines from "audio" are measurements, not speech: exact times (seconds in the clip) of loud hits - shots, impacts, shouts, bass drops - and of quiet stretches. They are precise, unlike your own guess from frames or transcript: put sound effects, freezes, shakes and scene effects exactly on a hit time, start a cut shortly before the hit it is about, and leave quiet stretches out unless someone is talking there.';
@@ -263,7 +276,7 @@ export function sanitizeKineAiRequest(raw: unknown): KineAiRequest | null {
   const instructions = str(r.instructions, KINE_AI_MAX_INSTRUCTIONS).replace(/`{3,}/g, "'").replace(/\s+/g, ' ');
   // Popis hudby od appky (tempo, doby, drop): jen text, bez "```" a řídicích znaků.
   const music = typeof r.music === 'string' ? r.music.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').replace(/`{3,}/g, "'").trim().slice(0, KINE_AI_MAX_MUSIC) : '';
-  return clips.length > 0 ? { language, targetSeconds, clips, instructions, style: kineAiStyleOf(r.style), music } : null;
+  return clips.length > 0 ? { language, targetSeconds, clips, instructions, style: kineAiStyleOf(r.style), music, ...(r.fast === true ? { fast: true } : {}) } : null;
 }
 
 export type KineAiPart = { type: 'text'; text: string } | { type: 'image'; jpeg: string } | { type: 'video'; mp4: string };

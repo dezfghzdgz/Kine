@@ -1,3 +1,25 @@
+KINE web: OPRAVA "Kine AI did not finish in time" u velkých sestřihů (+ přesné časy ze zvuku z 0170)
+(dodávka kine-0171-2026-12-18 - obsahuje i 0170; 0169 už máš nahranou)
+==========================================================================================
+
+CO JE NOVÉ
+- OPRAVA: velký sestřih (třeba 6 klipů a cíl 3 minuty) končil hláškou "Kine AI did not finish in
+  time". Server má na plán asi 110 vteřin a AI je s důkladným přemýšlením přetáhla. Teď u velkého
+  zadání (cíl od 2,5 minuty, hodně snímků nebo hodně materiálu) přemýšlí méně, takže to stihne.
+  Menší sestřihy se nemění. Stačí nahrát web - funguje i se stávající appkou.
+  (lib/kineAi.ts kineAiPlanThinking, app/api/desktop/ai-edit/route.ts)
+- Clipper 0.34.1 navíc při druhém pokusu pošle "fast" a server odpoví rychleji.
+- Z 0170: zadání pro AI vysvětluje řádek "audio" (přesné časy úderů a ticha z Clipperu 0.34.0).
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+2. Zkus znovu stejných 6 klipů se stejným zadáním.
+
+CO JSEM NEMOHL VYZKOUŠET
+- Skutečnou AI s tvými klipy. Jestli to spadne i teď, pošli mi logy - pak je potřeba zkrátit
+  samotné zadání (méně snímků), ne jen přemýšlení. Méně přemýšlení může znamenat o něco
+  jednodušší plán u těch největších sestřihů.
+
 KINE web: Kine AI rozumí přesným časům ze zvuku (pro Kine Clipper 0.34.0)
 (dodávka kine-0170-2026-12-18 - navazuje na 0169, kterou už máš nahranou)
 ==========================================================================================
