@@ -1,3 +1,19 @@
+KINE web: Kine AI rozumí přesným časům ze zvuku (pro Kine Clipper 0.34.0)
+(dodávka kine-0170-2026-12-18 - navazuje na 0169, kterou už máš nahranou)
+==========================================================================================
+
+CO JE NOVÉ
+- Clipper 0.34.0 posílá u každého klipu řádek "audio": přesné časy úderů (výstřel, rána, výkřik,
+  drop) a tichých míst změřené ze zvuku. Server přidal do zadání pro AI větu, co s nimi má dělat
+  (efekty přesně na úder, tichá místa vynechat). (lib/kineAi.ts KINE_AI_MOMENTS_PROMPT)
+- Starší Clipper řádek neposílá - pro něj se nic nemění.
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+
+CO JSEM NEMOHL VYZKOUŠET
+- Jak moc se tím zlepší skutečný střih - to ukážou tvoje zkušební klipy.
+
 KINE web: nová stránka O Kine - mění se při sjíždění dolů, dá se na ní hrát (+ přechody pro Kine AI)
 (dodávka kine-0169-2026-12-17 - obsahuje i 0167 a 0168; 0166 už máš nahranou)
 ==========================================================================================

@@ -107,6 +107,7 @@ test('poskytovatel: podle klíčů ve Vercelu, výchozí Gemini, model jen bezpe
 test('požadavek: klíč jen v hlavičce, obrázky ve tvaru daného poskytovatele', () => {
   const req = K.sanitizeKineAiRequest({ language: 'en', targetSeconds: 30, clips: [clip('a')] });
   const prompt = K.kineAiPrompt(req);
+  assert.ok(JSON.stringify(prompt).includes('Lines from \\"audio\\" are measurements'), 'zadání má vysvětlit řádky audio');
   const key = 'TAJNY-KLIC-' + 'x'.repeat(20);
   const g = K.kineAiHttp({ provider: 'gemini', model: 'gemini-3.5-flash', key }, prompt);
   assert.equal(g.url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent');
@@ -419,6 +420,8 @@ test('efekty: z odpovědi AI jen známé hodnoty v mezích, stejná pravidla jak
   assert.deepEqual(K.sanitizeKineCutFx(null), {});
   assert.deepEqual(K.sanitizeKineCutFx({ speed: 0.6, zoom: 1.33, focus: 'top', push: true, filter: 'bw', transition: 'flash', shake: true, text: '  NE\n{\\b1}!  ' }), { speed: 0.5, zoom: 1.35, focus: 'top', push: true, filter: 'bw', transition: 'flash', shake: true, text: 'NE b1 !' });
   assert.deepEqual(K.sanitizeKineCutFx({ speed: 1.05, zoom: 1.01, focus: 'top', push: true, filter: 'neon', transition: 'explode', shake: 'ano', text: '   ' }), {});
+  // Clipper 0.34.0: řádek "audio" (přesné časy ze zvuku) projde kontrolou vstupu a zadání ho AI vysvětlí.
+  assert.match(K.KINE_AI_MOMENTS_PROMPT, /Lines from "audio" are measurements/);
   // Clipper 0.33.0: přechody s prolínáním a černá obrazovka s nápisem.
   for (const tr of K.KINE_AI_TRANSITIONS) assert.equal(K.sanitizeKineCutFx({ transition: tr }).transition, tr);
   assert.deepEqual(K.sanitizeKineCutFx({ card: { text: ' O 3 hodiny\n později ', dur: 9 } }).card, { text: 'O 3 hodiny později', dur: 4 });
