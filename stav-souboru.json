@@ -1,5 +1,5 @@
 {
-  "dodavka": "kine-0171-2026-12-18",
+  "dodavka": "kine-0172-2026-12-18",
   "soubory": {
     ".env.example": "544398123b0adf82",
     ".github/workflows/zaloha-databaze.yml": "46b820e956696a19",
@@ -9,7 +9,7 @@
     "JEDEN-SOUBOR-PRO-JISTOTU.sql": "2f030a325a11ad4c",
     "LICENSE": "d14991abdfa3b3f9",
     "NASAZENI-NAVOD.md": "0fabbf4504f13bf3",
-    "PRECTI-ME.txt": "b589205323214066",
+    "PRECTI-ME.txt": "7d4abfa601065270",
     "README.md": "573c96369336896c",
     "app/about/layout.tsx": "04299506daea53b3",
     "app/about/page.tsx": "5437baf6bcda8f74",
@@ -404,7 +404,7 @@
     "lib/i18n/uk.ts": "4c15da8b65632aa1",
     "lib/imageUpload.ts": "2a2a2a0b74128459",
     "lib/installApp.ts": "86346deccaddd6fb",
-    "lib/kineAi.ts": "cf584a9b33220e0b",
+    "lib/kineAi.ts": "387bd2a41e5d201d",
     "lib/kineAiServer.ts": "ec0c3fdeb56145bf",
     "lib/legal.ts": "55f64609399880ad",
     "lib/likeMilestones.ts": "6e12c1d2a80dc14e",

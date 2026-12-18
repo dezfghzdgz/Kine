@@ -1,3 +1,20 @@
+KINE web: zadání pro Kine AI ví o ostrých snímcích (pro Kine Clipper 0.35.0)
+(dodávka kine-0172-2026-12-18 - navazuje na 0171, kterou už máš nahranou)
+==========================================================================================
+
+CO JE NOVÉ
+- Clipper 0.35.0 posílá část snímků větších (768 px místo 384) a přesně z okamžiků, kde se ve
+  zvuku něco stalo. Server k tomu přidal do zadání větu, ať se na ně AI dívá pozorně
+  (skóre, killfeed, míček, obličeje). (lib/kineAi.ts KINE_AI_MOMENTS_PROMPT)
+- Nic dalšího se nemění; starší Clipper funguje jako dřív.
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+
+CO JSEM NEMOHL VYZKOUŠET
+- Jestli AI s ostrými snímky opravdu stříhá líp - to ukážou tvoje klipy. Větší snímky znamenají
+  o něco víc tokenů na sestřih.
+
 KINE web: OPRAVA "Kine AI did not finish in time" u velkých sestřihů (+ přesné časy ze zvuku z 0170)
 (dodávka kine-0171-2026-12-18 - obsahuje i 0170; 0169 už máš nahranou)
 ==========================================================================================
