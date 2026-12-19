@@ -1,3 +1,17 @@
+KINE web: zadání pro Kine AI ví, kde v klipu "stojí obraz" (pro Kine Clipper 0.35.3)
+(dodávka kine-0173-2026-12-19 - navazuje na 0172, kterou už máš nahranou)
+==========================================================================================
+
+CO JE NOVÉ
+- Clipper 0.35.3 u každého klipu změří, kde se v obraze nic nehýbe (tabulka, menu, čekání na
+  ostatní hráče), a pošle to AI v řádku "audio" jako "picture still 1-5.5, 18.8-30.3". Server
+  přidal do zadání, co to znamená: takový úsek nechat jen tehdy, když to, co se v něm říká, za to
+  stojí - jinak vystřihnout nebo nechat pár nejlepších vteřin. (lib/kineAi.ts KINE_AI_MOMENTS_PROMPT)
+- Starší Clipper nic takového neposílá - pro něj se nic nemění.
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+
 KINE web: zadání pro Kine AI ví o ostrých snímcích (pro Kine Clipper 0.35.0)
 (dodávka kine-0172-2026-12-18 - navazuje na 0171, kterou už máš nahranou)
 ==========================================================================================
