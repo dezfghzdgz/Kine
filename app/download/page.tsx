@@ -187,7 +187,8 @@ export default function DownloadPage() {
             </li>
           ))}
         </ul>
-        <a href={downloadHref(variant)} className={`reaction-btn dl-button ${clipper ? '' : 'active'}`}>
+        {/* Stažení se spustí na stránce "Díky za stažení", která řekne, co dál. */}
+        <a href={`/download/thanks?to=${encodeURIComponent(downloadHref(variant))}`} className={`reaction-btn dl-button ${clipper ? '' : 'active'}`}>
           {clipper ? t('downloadClipperButton') : t('downloadFullButton')}
         </a>
         <p className="dl-meta">

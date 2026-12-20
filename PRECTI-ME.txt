@@ -1,3 +1,23 @@
+KINE web: stránka "Díky za stažení" po kliknutí na Stáhnout
+(dodávka kine-0175-2026-12-21 - navazuje na 0174)
+==========================================================================================
+
+CO JE NOVÉ
+- Nová stránka /download/thanks: tlačítko Stáhnout na /download teď vede sem, stažení se spustí
+  samo a stránka řekne, co dál (otevřít instalátor, krátké nastavení, pustit hru a F8).
+  U Windows je u kroku 2 rada k modrému oknu "Systém Windows ochránil váš počítač".
+  Vpravo je kreslená ukázka klávesy F8 a okénka "Klip uložen" (jen CSS, žádné video).
+- Přeloženo do všech 8 jazyků. Stránka není ve vyhledávačích (noindex).
+- Soubory: app/download/thanks/page.tsx + layout.tsx (nové), app/download/page.tsx (odkaz tlačítka),
+  app/globals.css (třídy .th-…), lib/i18n/*.ts.
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+
+CO JSEM NEMOHL VYZKOUŠET
+- Skutečné stažení instalátoru z úložiště (tady jsem ho nahradil prázdnou odpovědí) - po nasazení
+  klikni na Stáhnout a ověř, že soubor opravdu začne stahovat.
+
 KINE web: Kine AI - zvuky na událost (ne na smích) a aspoň pár obrazových efektů
 (dodávka kine-0174-2026-12-21 - navazuje na 0173)
 ==========================================================================================

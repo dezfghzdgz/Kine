@@ -2251,6 +2251,22 @@ export const cs = {
   oauthFailed: "Přihlášení přes jinou službu se nepovedlo. Zkus to znovu, nebo se přihlas e-mailem a heslem.",
   oauthTermsNote: "Pokračováním přes Google nebo Discord souhlasíš s:",
   playerToCorner: "Zmenšit video do rohu",
+  thanksTitle: "Díky za stažení Kine",
+  thanksSub: "Tři kroky k prvnímu klipu.",
+  thanksStep1: "Stáhnout Kine",
+  thanksStep1Wait: "Stahování se spouští…",
+  thanksStep1Text: "Stahování začalo.",
+  thanksStep2: "Otevři instalátor",
+  thanksStep2Text: "Otevři ho ze stažených souborů v prohlížeči nebo ze složky Stažené.",
+  thanksWinNote: "Když Windows ukáže modré okno „Systém Windows ochránil váš počítač“, klikni na Další informace a pak na Přesto spustit.",
+  thanksStep3: "Projdi krátké nastavení",
+  thanksStep3Text: "Kine si ověří zvuk a vybere kvalitu pro tvůj počítač. Účet je nepovinný - potřebuješ ho jen ke sdílení klipů na Kine.",
+  thanksStep4: "Pusť hru",
+  thanksStep4Text: "Kine začne nahrávat, jakmile se hra spustí. Klávesou F8 uložíš posledních 30 sekund jako klip.",
+  thanksRetry: "Stahování nezačalo?",
+  thanksRetryButton: "Zkusit znovu",
+  thanksBack: "Jiné verze",
+  thanksDemoToast: "Klip uložen · 30 s",
 } as const;
 
 export type DictKey = keyof typeof cs;
