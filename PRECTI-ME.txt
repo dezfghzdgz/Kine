@@ -1,3 +1,21 @@
+KINE web: Kine AI - zvuky na událost (ne na smích) a aspoň pár obrazových efektů
+(dodávka kine-0174-2026-12-21 - navazuje na 0173)
+==========================================================================================
+
+CO JE NOVÉ
+- Zadání pro Kine AI (lib/kineAi.ts): zvukový efekt patří na to, co se stalo (náraz, pád,
+  minutí), ne na smích nebo křik, který přijde až potom - jinak zní opožděně. Když AI neví, kdy
+  se to stalo, zvuk nedá. Nejvýš zhruba jeden zvuk na 12 s (dřív 8).
+- Nově věta, že sestřih úplně bez obrazových efektů je stejně špatně jako přeplácaný: na každých
+  20-30 s jeden efekt na nejsilnější chvíli (přiblížení, zpomalení, zastavení, otřes) - pokud
+  zadání nebo styl neříká jinak.
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+
+CO JSEM NEMOHL VYZKOUŠET
+- Jak se AI podle nového zadání opravdu zachová - to ukáže až další sestřih z tvých klipů.
+
 KINE web: zadání pro Kine AI ví, kde v klipu "stojí obraz" (pro Kine Clipper 0.35.3)
 (dodávka kine-0173-2026-12-19 - navazuje na 0172, kterou už máš nahranou)
 ==========================================================================================
