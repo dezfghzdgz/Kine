@@ -1,3 +1,31 @@
+KINE web: stránka Kine Clipperu (/clipper), Kine AI si po sobě opraví plán, role "střihač" pro Claude
+(dodávka kine-0176-2026-12-22 - navazuje na 0175)
+==========================================================================================
+
+CO JE NOVÉ
+- Stránka /clipper: ukázka klávesy F8 k vyzkoušení, náznak editoru se stopami hra / mikrofon /
+  Discord (jdou vypínat), změřený dopad na FPS, otázky a odpovědi, tlačítko Stáhnout. 8 jazyků.
+  Odkaz na ni je na /download a v mapě webu.
+- Kine AI (lib/kineAi.ts): nejdřív vypíše kandidáty na momenty s časy (příprava, událost, konec
+  reakce) a teprve z nich dělá střihy.
+- Kontrola plánu: server z přepisu změří chyby (střih uprostřed věty, začátek až na smíchu, konec
+  těsně před reakcí, délka mimo zadání). Když nějaké najde, pošle plán jednou zpátky k opravě
+  a oprava platí, jen když má chyb míň. To je dotaz navíc - jen když jsou chyby a zbývá čas.
+- Nová nepovinná role KINE_AI_REVIEW: hotový plán dotáhne jiná AI (Claude po Gemini).
+
+NASTAVENÍ CLAUDE JAKO STŘIHAČE (nepovinné)
+  Vercel -> projekt Kine -> Settings -> Environment Variables:
+    ANTHROPIC_API_KEY = klíč z platform.claude.com -> API keys
+    KINE_AI_REVIEW    = claude:claude-sonnet-5-6
+  Potom Deployments -> poslední -> ... -> Redeploy. Když Claude neodpoví, platí plán od Gemini.
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace.
+
+CO JSEM NEMOHL VYZKOUŠET
+- Skutečné odpovědi AI (nemám tvoje klíče): výpočet chyb, zadání i zapojení mají testy, o kolik
+  jsou střihy lepší, ukáže až sestřih z tvých klipů.
+
 KINE web: stránka "Díky za stažení" po kliknutí na Stáhnout
 (dodávka kine-0175-2026-12-21 - navazuje na 0174)
 ==========================================================================================

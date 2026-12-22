@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { allowRequest, tooManyRequests } from '@/lib/rateLimit';
 import { supabaseServer } from '@/lib/supabaseServer';
 import { outdatedAppResponse } from '@/lib/desktopGate';
-import { KINE_AI_MAX_BODY_BYTES, kineAiJudgePrompt, kineAiPlanThinking, kineAiPrompt, parseKinePlan, sanitizeKineAiRequest, type KineAiPlan } from '@/lib/kineAi';
+import { KINE_AI_MAX_BODY_BYTES, kineAiJudgePrompt, kineAiPlanProblems, kineAiPlanThinking, kineAiProblemScore, kineAiReviewPrompt, kineAiPrompt, parseKinePlan, sanitizeKineAiRequest, type KineAiPlan } from '@/lib/kineAi';
 import { aiFailureCode, callKineAi, callKineAiChain, desktopUserId, kineAiState, startAiRequest } from '@/lib/kineAiServer';
 
 export const dynamic = 'force-dynamic';
@@ -107,6 +107,22 @@ export async function POST(req: NextRequest) {
     if (result.ok) {
       plan = result.value;
       usedProvider = result.cfg.provider;
+    }
+  }
+  // Kontrola vlastního plánu (0176): chyby se změří z přepisu a AI je opraví. Jen když nějaké jsou (dotaz navíc
+  // stojí limit klíče) a zbývá čas. Oprava platí, jen když má chyb měřitelně míň - jinak zůstane první plán (u KINE_AI_REVIEW stačí, že jich nemá víc).
+  if (plan && !request.fast && deadline - Date.now() >= 25_000) {
+    const problems = kineAiPlanProblems(request, plan);
+    // KINE_AI_REVIEW = jiná AI jako střihač (třeba Claude po Gemini) - ta plán dotáhne i bez změřených chyb.
+    const reviewer = state.chains.review;
+    if (problems.length > 0 || (reviewer && !request.music)) {
+      const fixed = await callKineAiChain(reviewer ? [reviewer] : state.chains.plan.slice(0, 1), kineAiReviewPrompt(request, plan, problems), { thinking: 'low', maxOutputTokens: 12000, deadline, accept });
+      inputTokens += fixed.inputTokens;
+      outputTokens += fixed.outputTokens;
+      const after = fixed.ok ? kineAiProblemScore(kineAiPlanProblems(request, fixed.value)) : Infinity;
+      if (fixed.ok && (after < kineAiProblemScore(problems) || (reviewer && after === kineAiProblemScore(problems)))) {
+        plan = { ...fixed.value, title: fixed.value.title || plan.title, description: fixed.value.description || plan.description, hashtags: fixed.value.hashtags.length > 0 ? fixed.value.hashtags : plan.hashtags };
+      }
     }
   }
   if (!plan && !answered) {

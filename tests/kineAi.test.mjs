@@ -563,5 +563,37 @@ test('dokreslení: kdo smí - věk, s Plus měsíčně, bez Plus pár na vyzkou�
   assert.deepEqual(K.kineAiDrawAccess({ ...base, admin: true, share: false, monthCount: 40, totalCount: 999, globalToday: 1e6 }), { allowed: true, reason: 'ok', limit: K.KINE_AI_ADMIN_LIMIT, used: 40, trial: false });
 });
 
+test('kontrola plánu: změřené chyby z přepisu, oprava je dostane, s hudbou nic', () => {
+  const lines = [
+    { t0: 10, t1: 14, who: 'A', text: 'prvni veta' },
+    { t0: 15, t1: 17, who: 'sound', text: '(laughter)' },
+    { t0: 20, t1: 25, who: 'B', text: 'druha veta' },
+  ];
+  const req = { language: 'cs', targetSeconds: 20, clips: [{ id: 'x', title: 'Klip', game: null, durationSeconds: 60, lines, frames: [], summary: '' }], instructions: '', style: 'auto', music: '' };
+  const plan = (cuts) => ({ title: 'T', description: '', hashtags: [], cuts: cuts.map(([start, end]) => ({ clip: 'x', start, end, note: '' })) });
+  const texts = (cuts) => K.kineAiPlanProblems(req, plan(cuts)).map((p) => p.text).join('\n');
+  assert.equal(texts([[9.8, 28]]), '');
+  assert.match(texts([[12, 30]]), /starts in the middle/);
+  assert.match(texts([[2, 22]]), /ends in the middle/);
+  assert.match(texts([[15.2, 35]]), /starts on the reaction/);
+  assert.match(texts([[0, 14.5]]), /ends right before the reaction/);
+  assert.match(texts([[9.8, 14.2], [30, 32]]), /but it should be about 20 s/);
+  // Navazující střihy (kvůli efektu) větu neřežou.
+  assert.doesNotMatch(texts([[9.8, 22], [22, 30]]), /middle/);
+  assert.deepEqual(K.kineAiPlanProblems({ ...req, music: '120 BPM' }, plan([[12, 13]])), []);
+  const bad = plan([[12, 30]]);
+  const p = K.kineAiReviewPrompt(req, bad, K.kineAiPlanProblems(req, bad));
+  assert.match(p.system, /Fix the listed problems/);
+  assert.doesNotMatch(p.system, /Several editors|Choose the plan/);
+  assert.match(p.parts.map((x) => x.text ?? '').join('\n'), /Measured problems:\n- cut 1 starts/);
+  assert.match(K.kineAiPrompt(req).system, /"moments"/);
+  // Střihač (KINE_AI_REVIEW): jen s klíčem, jinak se přeskočí.
+  const env = { GEMINI_API_KEY: 'k'.repeat(30), KINE_AI_REVIEW: 'claude:claude-sonnet-5-6' };
+  assert.equal(K.kineAiChains(env).review, null);
+  assert.equal(K.kineAiChains({ ...env, ANTHROPIC_API_KEY: 'a'.repeat(30) }).review.model, 'claude-sonnet-5-6');
+  assert.equal(K.kineAiChains({ GEMINI_API_KEY: 'k'.repeat(30) }).review, null);
+  assert.match(K.kineAiReviewPrompt(req, bad, []).parts.map((x) => x.text ?? '').join('\n'), /Measured problems: none/);
+});
+
 console.log(`\n${prosly} prošlo, ${padly} spadlo`);
 if (padly > 0) process.exit(1);

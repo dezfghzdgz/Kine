@@ -9,7 +9,7 @@ import { ownerHidden } from '@/lib/publicVideo';
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = SITE_URL;
 
-  const staticRoutes = ['', '/explore', '/streams', '/about', '/login', '/signup', '/terms', '/privacy', '/rules', '/copyright', '/download', '/plus', '/supporters'].map((path) => ({
+  const staticRoutes = ['', '/explore', '/streams', '/about', '/login', '/signup', '/terms', '/privacy', '/rules', '/copyright', '/download', '/clipper', '/plus', '/supporters'].map((path) => ({
     url: `${baseUrl}${path}`,
     lastModified: new Date(),
   }));

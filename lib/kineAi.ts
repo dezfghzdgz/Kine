@@ -301,12 +301,15 @@ export function kineAiPrompt(req: KineAiRequest): { system: string; parts: KineA
     // Clipper 0.34.0 posílá u klipu řádek "audio" s přesnými časy úderů a tichých míst změřenými ze zvuku.
     KINE_AI_MOMENTS_PROMPT,
     'Before choosing, understand the story: who is talking, what happens, what is the joke or the highlight and what leads up to it. Write that first into "story".',
+    // 0176: nejdřív kandidáti s časy (příprava - událost - reakce), teprve z nich střihy. Bez toho AI střihy
+    // často začínala až na smíchu nebo uprostřed věty.
+    'Then list the candidate moments in "moments" (at most 12, best first): for each one the clip number and three times in seconds - "setup" (where the lead-up starts, at the beginning of a sentence), "event" (the kill, fail, joke or surprise itself) and "reaction" (when the reaction to it ENDS) - and a "score" 1-10 for how much a stranger who was not there would enjoy it. Only then build "cuts" out of the best moments: a cut normally runs from the setup to the end of the reaction.',
     'You are making ONE video out of all the clips, not editing each clip separately: decide what the whole video is (its opening hook, its build-up, its peak and its ending), then give every cut a role in it. The clips are listed in the order they were recorded; clips recorded shortly after each other can show the SAME moment twice (the transcript repeats) - use such a moment only once, unless the creator asks for a replay.',
     KINE_AI_FX_PROMPT,
     // 0166+: stříhat jako člověk (efekt jen s důvodem, ne text a emoji na každém střihu) a zadání hráče jako hlavní vstup.
     'Edit like a skilled human editor, not like a template. Every effect needs a reason in the footage; when in doubt, leave it out - a clean cut is a good cut. Do NOT treat each clip as its own short: no caption or title per clip. Use on-screen text at most once or twice in the whole video, and emoji or stickers only when the creator asks for them or the style is meme. Use a sound effect only on an event you can point to in the transcript or the frames, and at most about one per 12 seconds of video. Put it on the event itself - the impact, the fall, the miss, the moment something appears - never on the laugh or shout that follows it: a reaction starts up to a second AFTER what caused it, and a sound on the reaction feels late. If you cannot tell when the event itself happens, use no sound there. A video without any picture effect is as wrong as an overloaded one: in every 20-30 seconds of the edit give the single strongest moment one picture effect that fits it (a punch-in zoom on what matters, slow motion, a short freeze, a shake on an impact), unless the brief or the style says otherwise.',
     'If the creator gives a brief, it is the most important input: it overrides the style preset and your own taste. Do everything it asks that the available effects allow, the way it describes; if it says not to use something (text, emoji, sound effects, zooms, music...), do not use it anywhere. If something it asks is impossible with the available effects, do the closest thing.',
-    `Answer with ONE JSON object and nothing else: {"story": string (2-4 sentences: what happens in the clips), "title": string, "description": string, "hashtags": string[], "cuts": [{"clip": number, "start": number, "end": number, "note": string, optional effects: "speed", "zoom", "focus", "push", "filter", "transition", "card", "shake", "text"}]}. "clip" is the clip number from the headings. Write title, description (1-2 sentences), hashtags (3-6, no # sign), each note (a few words on why this moment) and on-screen texts in ${language}.`,
+    `Answer with ONE JSON object and nothing else: {"story": string (2-4 sentences: what happens in the clips), "moments": [{"clip": number, "setup": number, "event": number, "reaction": number, "score": number}], "title": string, "description": string, "hashtags": string[], "cuts": [{"clip": number, "start": number, "end": number, "note": string, optional effects: "speed", "zoom", "focus", "push", "filter", "transition", "card", "shake", "text"}]}. "clip" is the clip number from the headings. Write title, description (1-2 sentences), hashtags (3-6, no # sign), each note (a few words on why this moment) and on-screen texts in ${language}.`,
   ].join('\n');
   const parts: KineAiPart[] = [];
   // Zadání hráče jako první věc, kterou AI čte (a na konci znovu) - dřív bylo až za všemi klipy a AI ho brala jen jako doplněk.
@@ -361,6 +364,59 @@ export function kineAiJudgePrompt(req: KineAiRequest, plans: readonly KineAiPlan
   });
   parts.push({ type: 'text', text: `Now return the final JSON edit plan for a video of about ${req.targetSeconds} seconds.` });
   return { system, parts };
+}
+
+// ---- kontrola vlastního plánu (0176) -------------------------------------------------------------
+
+export type KineAiProblem = { cut: number | null; weight: number; text: string };
+
+/**
+ * Co je na plánu měřitelně špatně - spočítané z přepisu, ne odhad AI: střih uprostřed věty, začátek až
+ * na smíchu (chybí, co ho vyvolalo), konec těsně před reakcí, délka daleko od zadané. S hudbou se
+ * nekontroluje nic (střihy tam řídí rytmus).
+ */
+export function kineAiPlanProblems(req: KineAiRequest, plan: Pick<KineAiPlan, 'cuts'>): KineAiProblem[] {
+  if (req.music) return [];
+  const out: KineAiProblem[] = [];
+  let total = 0;
+  plan.cuts.forEach((cut, i) => {
+    total += (cut.end - cut.start) / (cut.speed ?? 1);
+    const clip = req.clips.find((c) => c.id === cut.clip);
+    if (!clip) return;
+    const speech = clip.lines.filter((l) => !['sound', 'scene', 'audio'].includes(l.who));
+    const reactions = clip.lines.filter((l) => l.who === 'sound' && /laugh|shout/i.test(l.text));
+    // Předchozí / další střih může navazovat přímo ve stejném klipu - pak věta uříznutá není.
+    const joined = (t: number) => plan.cuts.some((o) => o !== cut && o.clip === cut.clip && (Math.abs(o.end - t) < 0.3 || Math.abs(o.start - t) < 0.3));
+    const s = speech.find((l) => l.t0 + 0.4 < cut.start && cut.start < l.t1 - 0.3);
+    if (s && !joined(cut.start)) out.push({ cut: i + 1, weight: 1, text: `cut ${i + 1} starts in the middle of the line at ${s.t0}-${s.t1} s` });
+    const e = speech.find((l) => l.t0 + 0.3 < cut.end && cut.end < l.t1 - 0.4);
+    if (e && !joined(cut.end)) out.push({ cut: i + 1, weight: 1, text: `cut ${i + 1} ends in the middle of the line at ${e.t0}-${e.t1} s` });
+    const r = reactions.find((l) => l.t0 <= cut.start + 0.8 && l.t1 > cut.start + 0.3);
+    if (r && cut.start > 1 && !joined(cut.start)) out.push({ cut: i + 1, weight: 1.5, text: `cut ${i + 1} starts on the reaction ${r.text} at ${r.t0} s - what caused it is missing` });
+    const m = reactions.find((l) => l.t0 >= cut.end - 0.2 && l.t0 <= cut.end + 2);
+    if (m && !joined(cut.end)) out.push({ cut: i + 1, weight: 1, text: `cut ${i + 1} ends right before the reaction ${m.text} at ${m.t0}-${m.t1} s` });
+  });
+  const material = req.clips.reduce((sum, c) => sum + c.durationSeconds, 0);
+  const goal = Math.min(req.targetSeconds, material);
+  if (goal > 0) {
+    const off = total / goal - 1;
+    if (Math.abs(off) > 0.25) out.push({ cut: null, weight: Math.abs(off) > 0.5 ? 3 : 1.5, text: `the video is ${Math.round(total)} s long, but it should be about ${Math.round(goal)} s` });
+  }
+  return out;
+}
+export const kineAiProblemScore = (problems: readonly KineAiProblem[]): number => problems.reduce((sum, p) => sum + p.weight, 0);
+
+/** Oprava vlastního plánu: přepis bez snímků (levné), plán a seznam změřených chyb. */
+export function kineAiReviewPrompt(req: KineAiRequest, plan: KineAiPlan, problems: readonly KineAiProblem[]): { system: string; parts: KineAiPart[] } {
+  const judge = kineAiJudgePrompt(req, [plan]);
+  const system = judge.system
+    .replace(/^You are the chief editor.*$/m, 'You are the chief editor of gaming and talking videos. An editor proposed the cut plan below and a program measured concrete problems in it.')
+    .replace(/^Choose the plan.*$/m, `Fix the listed problems and return the whole plan of about ${req.targetSeconds} seconds. Move the start or end of a cut (by at most 12 seconds) so that it begins at the start of a sentence, contains what caused the reaction and ends after the reaction. Fix the length by dropping or tightening the weakest cuts, or by letting good moments breathe. Leave cuts without a problem exactly as they are, keep the order and the effects unless a fix requires a change, and do not add new moments.`);
+  const last = judge.parts[judge.parts.length - 1];
+  return {
+    system,
+    parts: [...judge.parts.slice(0, -1), { type: 'text', text: problems.length > 0 ? `Measured problems:\n${problems.slice(0, 20).map((p) => `- ${p.text}`).join('\n')}` : 'Measured problems: none. Improve the plan only where you are sure: a stronger opening hook, a better order, a weak cut dropped, an effect without a reason removed.' }, last],
+  };
 }
 
 // ---- poskytovatelé -----------------------------------------------------------------------------
@@ -476,6 +532,8 @@ export type KineAiChains = {
   watch: KineAiConfig[];
   /** Druhý názor: napíše vlastní plán, první AI z plánu pak z obou vybere / složí lepší. */
   second: KineAiConfig | null;
+  /** Kdo hotový plán zkontroluje a opraví (jen text, levné). null = první AI z plánu, a jen když plán má změřené chyby. */
+  review: KineAiConfig | null;
   /** Co se přeskočilo a proč (protokol pro správce). */
   skipped: string[];
 };
@@ -485,6 +543,8 @@ export type KineAiChains = {
  *   KINE_AI_PLAN   = "openai:<model>, gemini:gemini-3.5-flash"  plán střihů (+ záloha)
  *   KINE_AI_WATCH  = "gemini:gemini-3.5-flash, openrouter:<video model>"  Kine AI Pro
  *   KINE_AI_SECOND = "claude:claude-sonnet-5-5"  druhý názor (dražší - ~2x plán + rozhodnutí)
+ *   KINE_AI_REVIEW = "claude:claude-sonnet-5-6"  střihač: dostane plán od první AI, přepis a chyby a plán dotáhne
+ *                    (bez snímků - platí se jen text; když neodpoví, zůstane první plán)
  * Bez KINE_AI_PLAN / KINE_AI_WATCH platí nastavení postaru (kineAiConfig, kineAiWatchConfig).
  */
 export function kineAiChains(env: Record<string, string | undefined>): KineAiChains {
@@ -495,11 +555,13 @@ export function kineAiChains(env: Record<string, string | undefined>): KineAiCha
   const legacyPlan = kineAiConfig(env);
   const legacyWatch = kineAiWatchConfig(env);
   const second = parseKineAiChain(env.KINE_AI_SECOND, env, 1);
-  skipped.push(...second.skipped);
+  const review = parseKineAiChain(env.KINE_AI_REVIEW, env, 1);
+  skipped.push(...second.skipped, ...review.skipped);
   return {
     plan: plan.chain.length > 0 ? plan.chain : legacyPlan ? [legacyPlan] : [],
     watch: watch.length > 0 ? watch : (env.KINE_AI_WATCH ?? '').trim() === '' && legacyWatch ? [legacyWatch] : [],
     second: second.chain[0] ?? null,
+    review: review.chain[0] ?? null,
     skipped,
   };
 }

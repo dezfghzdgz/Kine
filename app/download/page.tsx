@@ -203,7 +203,7 @@ export default function DownloadPage() {
     <div className="form-container" style={{ maxWidth: 860 }}>
       <h1>{os === 'android' && !inApp ? t('downloadAndroidTitle') : t('downloadTitle')}</h1>
       <p style={{ color: 'var(--text-dim)', fontSize: 15, lineHeight: 1.6, marginTop: -6 }}>
-        {os === 'android' && !inApp ? t('downloadAndroidText') : t('downloadIntro')} <Link href="/about">{t('aboutLink')} →</Link>
+        {os === 'android' && !inApp ? t('downloadAndroidText') : t('downloadIntro')} <Link href="/clipper">{t('clpMore')} →</Link>
       </p>
 
       {inApp ? (
