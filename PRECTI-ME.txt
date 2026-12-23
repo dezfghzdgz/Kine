@@ -1,3 +1,17 @@
+KINE web: podržet pro smazání, tlačítka s průběhem, klouzavé záložky a další drobné pohyby
+(dodávka kine-0177-2026-12-23 - navazuje na 0176)
+==========================================================================================
+
+CO JE NOVÉ
+- Smazání videa (i víc naráz) a účtu se potvrzuje podržením tlačítka (components/HoldButton.tsx).
+- Nahrát a Stáhnout se samy změní v průběh (procenta přímo v tlačítku).
+- Podtržení záložek na novou záložku doklouže (components/TabGlide.tsx, jedno místo pro celý web).
+- Nabídky vyrostou z tlačítka, zaškrtávátka v Nastavení jsou přepínače, šedé načítání plynule
+  přejde v obsah. Klidný režim a omezené animace v systému platí i tady.
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+
 KINE web: stránka Kine Clipperu (/clipper), Kine AI si po sobě opraví plán, role "střihač" pro Claude
 (dodávka kine-0176-2026-12-22 - navazuje na 0175)
 ==========================================================================================

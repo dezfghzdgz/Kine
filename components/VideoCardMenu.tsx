@@ -319,7 +319,7 @@ export default function VideoCardMenu({
           onClick={stop}
           style={
             pos
-              ? { top: pos.top ?? undefined, bottom: pos.bottom ?? undefined, left: pos.left, maxHeight: pos.maxHeight }
+              ? { top: pos.top ?? undefined, bottom: pos.bottom ?? undefined, left: pos.left, maxHeight: pos.maxHeight, transformOrigin: pos.bottom === null ? 'top right' : 'bottom right' }
               : // První vykreslení: neviditelně, jen kvůli změření výšky.
                 { top: 0, left: 0, visibility: 'hidden' }
           }

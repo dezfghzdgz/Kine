@@ -333,6 +333,8 @@ export default function HomePage() {
   if (restoredRef.current === undefined) restoredRef.current = freshSnapshot();
   const restored = restoredRef.current;
   const [blocks, setBlocks] = useState<Block[] | null>(restored?.blocks ?? null);
+  /** Feed přišel po šedé kostře (ne návrat na stránku) - obsah do ní plynule přejde. */
+  const [afterSkeleton] = useState(!restored?.blocks);
   const [empty, setEmpty] = useState(false);
   const [progressMap, setProgressMap] = useState<Record<string, number>>(restored?.progressMap ?? {});
   const [hasMore, setHasMore] = useState(restored?.hasMore ?? true);
@@ -1023,7 +1025,7 @@ export default function HomePage() {
       <p className="section-title">{feedHeading}</p>
       {notices}
 
-      <div ref={feedRef} className="home-feed" onClickCapture={onFeedClick} onAuxClickCapture={onFeedClick}>
+      <div ref={feedRef} className={`home-feed ${afterSkeleton ? 'content-arrive' : ''}`} onClickCapture={onFeedClick} onAuxClickCapture={onFeedClick}>
       {blocks.map((block, i) => (
         <Fragment key={i}>
           {/* Novinky od odebíraných kanálů: jedna nenápadná řada pod prvním blokem videí (lib/homePosts.ts). */}

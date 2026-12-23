@@ -66,12 +66,12 @@ export default function DownloadButton({
         </a>
       ) : (
         <button
-          className="reaction-btn"
+          className={`reaction-btn ${loading ? 'btn-progress endless' : ''}`}
           onClick={handleDownload}
           disabled={loading}
           style={{ display: 'flex', alignItems: 'center', gap: 6 }}
         >
-          {loading ? t('downloadPreparing') : <><DownloadIcon size={16} /> {label ?? t('downloadButton')}</>}
+          <DownloadIcon size={16} /> {loading ? t('downloadPreparing') : label ?? t('downloadButton')}
         </button>
       )}
       {error && <p className="error-text" style={{ marginTop: 4 }}>{error}</p>}

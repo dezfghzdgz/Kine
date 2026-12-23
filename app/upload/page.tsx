@@ -1060,9 +1060,9 @@ export default function UploadPage() {
               </button>
               {/* Dokud nahrávání běží, nesmí jít odeslat znovu - jinak by se video nahrálo
                   podruhé. Totéž když už je nahrané a nepovedly se jen pozvánky. */}
-              <button type="submit" className="studio-primary" disabled={upload.busy || upload.phase === 'done' || !!failedInvites}>
+              <button type="submit" className={`studio-primary ${upload.phase === 'uploading' ? 'btn-progress' : upload.busy ? 'btn-progress endless' : ''}`} style={{ '--p': `${Math.max(2, Math.min(100, upload.percent))}%` } as React.CSSProperties} disabled={upload.busy || upload.phase === 'done' || !!failedInvites}>
                 <UiIcon name="upload" size={16} />
-                {upload.busy || upload.phase === 'done' ? t('processing') : t('uploadButton')}
+                {upload.phase === 'uploading' ? `${t('uploading')} ${upload.percent} %` : upload.busy || upload.phase === 'done' ? t('processing') : t('uploadButton')}
               </button>
             </div>
           </div>

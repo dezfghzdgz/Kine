@@ -2301,6 +2301,7 @@ export const cs = {
   clpEndTitle: "Ať ti běží už v příštím zápase.",
   clpEndNote: "Windows 10 a 11, macOS 12+, Linux. Zdarma.",
   clpMore: "Co Kine Clipper umí",
+  holdToDelete: "Podrž pro smazání",
 } as const;
 
 export type DictKey = keyof typeof cs;

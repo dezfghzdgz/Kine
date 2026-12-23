@@ -63,7 +63,7 @@ export default function AddToPlaylist({ videoId }: { videoId: string }) {
           poznat, jestli se video do playlistu opravdu dostalo. */}
       {note && <span className="inline-note">{note}</span>}
       {open && (
-        <div className="profile-dropdown" style={{ bottom: 'auto', top: 'calc(100% + 8px)', left: 0 }}>
+        <div className="profile-dropdown" style={{ bottom: 'auto', top: 'calc(100% + 8px)', left: 0, transformOrigin: 'top left' }}>
           {playlists.length === 0 ? (
             <p style={{ fontSize: 12, color: 'var(--text-faint)', padding: 8 }}>
               {t('noPlaylistYetShort')}

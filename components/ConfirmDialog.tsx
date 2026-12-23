@@ -1,6 +1,7 @@
 'use client';
 
 import { useLanguage } from '@/lib/i18n';
+import HoldButton from '@/components/HoldButton';
 
 export default function ConfirmDialog({
   message,
@@ -8,12 +9,15 @@ export default function ConfirmDialog({
   onCancel,
   confirmLabel,
   danger = true,
+  hold = false,
 }: {
   message: string;
   onConfirm: () => void;
   onCancel: () => void;
   confirmLabel?: string;
   danger?: boolean;
+  /** Smazání, které nejde vrátit: potvrzuje se podržením (components/HoldButton.tsx). */
+  hold?: boolean;
 }) {
   const { t } = useLanguage();
   return (
@@ -28,9 +32,15 @@ export default function ConfirmDialog({
           <button onClick={onCancel} style={{ flex: 1, background: 'var(--panel-raised)', color: 'var(--text)' }}>
             {t('cancel')}
           </button>
-          <button onClick={onConfirm} style={{ flex: 1, background: danger ? '#b03a3a' : 'var(--text)', color: danger ? '#fff' : 'var(--bg)' }}>
-            {confirmLabel ?? t('delete')}
-          </button>
+          {hold ? (
+            <HoldButton onConfirm={onConfirm} style={{ flex: 1.4 }}>
+              {confirmLabel ?? t('holdToDelete')}
+            </HoldButton>
+          ) : (
+            <button onClick={onConfirm} style={{ flex: 1, background: danger ? '#b03a3a' : 'var(--text)', color: danger ? '#fff' : 'var(--bg)' }}>
+              {confirmLabel ?? t('delete')}
+            </button>
+          )}
         </div>
       </div>
     </div>

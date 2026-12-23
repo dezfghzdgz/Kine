@@ -2440,7 +2440,7 @@ function WatchPageInner() {
                     width: 200,
                     maxWidth: 'calc(100vw - 16px)',
                     // U pravého okraje okna se otevře doleva (lib/dropdownSide.ts).
-                    ...(dropdownSide(shareWrapRef.current, 200) === 'right' ? { left: 'auto', right: 0 } : { left: 0, right: 'auto' }),
+                    ...(dropdownSide(shareWrapRef.current, 200) === 'right' ? { left: 'auto', right: 0, transformOrigin: 'top right' } : { left: 0, right: 'auto', transformOrigin: 'top left' }),
                   }}
                 >
                   <button className="profile-dropdown-item" onClick={shareVideo}>{t('shareVideo')}</button>
@@ -2472,7 +2472,7 @@ function WatchPageInner() {
                     top: 'calc(100% + 8px)',
                     width: 230,
                     maxWidth: 'calc(100vw - 16px)',
-                    ...(dropdownSide(moreWrapRef.current, 230) === 'right' ? { left: 'auto', right: 0 } : { left: 0, right: 'auto' }),
+                    ...(dropdownSide(moreWrapRef.current, 230) === 'right' ? { left: 'auto', right: 0, transformOrigin: 'top right' } : { left: 0, right: 'auto', transformOrigin: 'top left' }),
                   }}
                 >
                   {video.visibility === 'public' && video.status === 'ready' && playerMode !== 'music' && (
@@ -2616,6 +2616,7 @@ function WatchPageInner() {
         {reportOpen && <ReportModal videoId={video.id} onClose={() => setReportOpen(false)} />}
         {confirmModDelete && (
           <ConfirmDialog
+            hold
             message={t('confirmDeleteVideo')}
             onConfirm={handleModDelete}
             onCancel={() => setConfirmModDelete(false)}

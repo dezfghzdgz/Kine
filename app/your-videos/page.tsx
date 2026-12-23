@@ -431,11 +431,12 @@ function YourVideosPageInner() {
       </ul>
 
       {confirmBulkDelete && (
-        <ConfirmDialog message={t('yvBulkConfirmDelete').replace('{n}', String(selected.size))} onConfirm={() => void bulkDelete()} onCancel={() => setConfirmBulkDelete(false)} />
+        <ConfirmDialog hold message={t('yvBulkConfirmDelete').replace('{n}', String(selected.size))} onConfirm={() => void bulkDelete()} onCancel={() => setConfirmBulkDelete(false)} />
       )}
 
       {confirmVideoId && (
         <ConfirmDialog
+          hold
           message={t('confirmDeleteVideo')}
           onConfirm={() => {
             handleDelete(confirmVideoId);

@@ -393,7 +393,7 @@ function StreamsInner() {
           </div>
         </div>
       ) : (
-        <div className="live-now-grid streams-grid">
+        <div className="live-now-grid streams-grid content-arrive">
           {shown.map((s) => (
             <LiveCard key={s.ownerId} item={s} now={now} showCategory={!category} />
           ))}

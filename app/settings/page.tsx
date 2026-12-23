@@ -714,6 +714,7 @@ export default function SettingsPage() {
 
       {confirmDeleteAccount && (
         <ConfirmDialog
+          hold
           message={t('confirmDeleteAccount')}
           onConfirm={handleDeleteAccount}
           onCancel={() => setConfirmDeleteAccount(false)}

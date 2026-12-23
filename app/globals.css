@@ -19599,3 +19599,70 @@ html {
   .clp-range { left: calc(112px + (100% - 124px) * 0.2); width: calc((100% - 124px) * 0.52); }
 }
 @media (prefers-reduced-motion: reduce) { .clp-road { animation: none; } .clp-toast, .clp-key { transition: none; } }
+
+/* ---------- Drobné pohyby (0177) ---------- */
+/* Podržet pro smazání: plní se zleva, po puštění se rychle vyprázdní.
+   Trojí třída + !important: obecný styl stisku (button:active) by plnění přebarvil do barvy značky. */
+button.hold-btn.hold-btn.hold-btn {
+  color: #fff; background: linear-gradient(#d63b3b, #d63b3b) 0 0 / 0% 100% no-repeat, #6e2828 !important; box-shadow: none !important;
+  transition: background-size 180ms ease-out; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+}
+button.hold-btn.hold-btn.hold-btn.holding { background-size: 100% 100%, auto !important; transition: background-size var(--hold-ms, 900ms) linear; }
+.hold-btn.nudge { animation: hold-nudge 260ms ease; }
+@keyframes hold-nudge { 30% { transform: translateX(-4px); } 65% { transform: translateX(3px); } }
+
+/* Tlačítko, které se samo mění v průběh. --p = kolik je hotovo; .endless = neví se. */
+.btn-progress, .btn-progress:disabled {
+  opacity: 1; cursor: progress; color: var(--text) !important; font-variant-numeric: tabular-nums;
+  background: linear-gradient(rgba(var(--brand-rgb), 0.45), rgba(var(--brand-rgb), 0.45)) 0 0 / var(--p, 0%) 100% no-repeat, var(--panel-raised) !important;
+  transition: background-size 0.4s ease;
+}
+.btn-progress.endless, .btn-progress.endless:disabled { background-size: 40% 100%, auto !important; animation: btn-endless 1.3s ease-in-out infinite; }
+@keyframes btn-endless { from { background-position: -70% 0, 0 0; } to { background-position: 170% 0, 0 0; } }
+
+/* Klouzavé záložky (components/TabGlide.tsx): proužek je tu jen při přejezdu. */
+.tab-row, .dl-os { position: relative; }
+.glide-pill { position: absolute; left: 0; top: 0; pointer-events: none; }
+.tab-row > .glide-pill::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -6px; height: 2px; border-radius: 2px; background: var(--text); }
+.tab-row.gliding .tab-btn.active::after { opacity: 0; }
+.dl-os > .glide-pill { border-radius: 999px; background: var(--glass-fill-strong); }
+
+/* Nabídky vyrostou z tlačítka, ke kterému patří. */
+@keyframes menu-grow { from { opacity: 0; transform: scale(0.92); } }
+.profile-dropdown { transform-origin: bottom left; animation: menu-grow 140ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.playlist-card-menu, .post-menu { transform-origin: top right; }
+.post-menu { animation: menu-grow 140ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.player-menu { transform-origin: bottom right; animation: menu-grow 140ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+.video-card-menu-panel { transform-origin: bottom right; animation: menu-grow 140ms cubic-bezier(0.2, 0.9, 0.3, 1); }
+
+/* Obsah naváže na šedou kostru - neproblikne. */
+.content-arrive { animation: content-arrive 260ms ease-out; }
+@keyframes content-arrive { from { opacity: 0.35; } }
+
+/* Přepínače v nastavení: při stisku se kolečko roztáhne směrem, kam pojede. */
+.settings-check input[type='checkbox'], .live-tips-toggle {
+  appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 36px !important; height: 20px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--glass-fill-strong); box-shadow: inset 0 0 0 1px var(--glass-line-strong); transition: background-color 180ms ease;
+}
+.settings-check input[type='checkbox']::before, .live-tips-toggle::before {
+  content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 7px; background: var(--text);
+  transition: left 200ms cubic-bezier(0.3, 1.3, 0.5, 1), width 120ms ease;
+}
+.settings-check input[type='checkbox']:checked, .live-tips-toggle:checked { background: rgb(var(--brand-rgb)); }
+.settings-check input[type='checkbox']:checked::before, .live-tips-toggle:checked::before { left: 19px; background: #fff; }
+.settings-check input[type='checkbox']:active:not(:disabled)::before, .settings-check:active input[type='checkbox']:not(:disabled)::before, .live-tips-toggle:active:not(:disabled)::before { width: 19px; }
+.settings-check input[type='checkbox']:checked:active:not(:disabled)::before, .settings-check:active input[type='checkbox']:checked:not(:disabled)::before, .live-tips-toggle:checked:active:not(:disabled)::before { left: 14px; }
+.settings-check input[type='checkbox']:focus-visible, .live-tips-toggle:focus-visible { outline: 2px solid rgb(var(--brand-rgb)); outline-offset: 2px; }
+.settings-check input[type='checkbox']:disabled, .live-tips-toggle:disabled { opacity: 0.45; cursor: default; }
+.post-composer-members-toggle:active .post-composer-members-switch::after { width: 20px; }
+.post-composer-members-toggle:active input:checked + .post-composer-members-switch::after { transform: translateX(12px); }
+.post-composer-members-switch::after { transition: transform var(--dur-2, 0.2s) ease, width 120ms ease; border-radius: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-dropdown, .post-menu, .player-menu, .video-card-menu-panel, .content-arrive, .hold-btn.nudge { animation: none; }
+  .btn-progress.endless, .btn-progress.endless:disabled { animation: none; background-size: 100% 100%, auto !important; }
+  .settings-check input[type='checkbox']::before, .live-tips-toggle::before { transition: none; }
+}
+/* Klidný režim zkracuje přechody na nulu - u držení je ale plnění informace, ne ozdoba. */
+html[data-calm="1"] .hold-btn.holding { transition-duration: var(--hold-ms, 900ms) !important; }
+html[data-calm="1"] .btn-progress.endless { background-size: 100% 100%, auto !important; }

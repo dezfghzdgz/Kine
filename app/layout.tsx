@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import AppShellChrome from '@/components/AppShellChrome';
 import ErrorReporter from '@/components/ErrorReporter';
+import TabGlide from '@/components/TabGlide';
 import TvMode from '@/components/TvMode';
 import BadgeWatcher from '@/components/BadgeWatcher';
 import InstallAppHost from '@/components/InstallAppHost';
@@ -150,6 +151,8 @@ export default function RootLayout({
                 <ErrorReporter />
                 {/* Režim televize: zvětšení a ovládání šipkami (lib/tvMode.ts). */}
                 <TvMode />
+                {/* Klouzavé podtržení záložek (.tab-row, .dl-os). Nic nevykresluje. */}
+                <TabGlide />
                 {/* Nový odznak = oslavné okénko a oznámení (components/BadgeWatcher.tsx). */}
                 <BadgeWatcher />
                 {/* Návod „Přidat Kine na plochu“ - otevírá ho requestInstall() odkudkoli. */}
