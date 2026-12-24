@@ -2296,4 +2296,5 @@ export const sk: Record<DictKey, string> = {
   clpEndNote: "Windows 10 a 11, macOS 12+, Linux. Zadarmo.",
   clpMore: "Čo Kine Clipper vie",
   holdToDelete: "Podrž na zmazanie",
+  pollNoVotesYet: "Zatiaľ nikto nehlasoval",
 };

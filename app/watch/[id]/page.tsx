@@ -1594,7 +1594,7 @@ function WatchPageInner() {
 
     let { data, error } = await supabase
       .from('videos')
-      .select('*, profiles!videos_owner_id_fkey(id, username, display_name, avatar_url, created_at, verification_tier)')
+      .select('*, profiles!videos_owner_id_fkey(id, username, display_name, avatar_url, created_at, verification_tier, brand_color)')
       .eq('id', videoId)
       .single();
 
@@ -2427,6 +2427,9 @@ function WatchPageInner() {
             {video.profiles?.id && (
               <VideoThanksButton videoId={video.id} channelId={video.profiles.id} channelName={creatorName} isOwner={ownerView} loggedIn={!!userId} />
             )}
+            {/* Sdílet / Playlist / Stáhnout / ⋯ drží pohromadě - když se nevejdou vedle hodnocení,
+                spadnou pod něj celou skupinou, ne po jednom (dřív zůstalo Stáhnout + ⋯ osamělé v druhé řadě). */}
+            <div className="watch-actions-secondary">
             <div ref={shareWrapRef} style={{ position: 'relative' }}>
               <button className="reaction-btn" onClick={() => { setMoreMenuOpen(false); setShareMenuOpen((v) => !v); }} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <ShareIcon size={16} /> {t('share')}
@@ -2504,6 +2507,7 @@ function WatchPageInner() {
                   )}
                 </div>
               )}
+            </div>
             </div>
           </div>
         </div>
@@ -2809,6 +2813,7 @@ function WatchPageInner() {
           defaultTab={narrowLayout ? 'more' : 'comments'}
           moreVideos={otherVideos.length > 0 ? <MoreVideosList videos={otherVideos} formatDuration={formatDuration} playlistSuffix={playlistId ? `?playlist=${playlistId}` : ''} /> : undefined}
           ownerId={video.profiles?.id}
+          accent={video.profiles?.brand_color}
           onSeek={seekTo}
           captions={Array.isArray(video.captions) ? video.captions : null}
           getCurrentTime={currentPlayerTime}

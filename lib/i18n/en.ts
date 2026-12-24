@@ -2296,4 +2296,5 @@ export const en: Record<DictKey, string> = {
   clpEndNote: "Windows 10 and 11, macOS 12+, Linux. Free.",
   clpMore: "What Kine Clipper can do",
   holdToDelete: "Hold to delete",
+  pollNoVotesYet: "No votes yet",
 };

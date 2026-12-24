@@ -413,27 +413,30 @@ export default function PostCard({
 
       {post.type === 'poll' && options.length > 0 && (
         <div className="post-poll" role="group" aria-label={t('postPollTab')}>
-          {options.map((opt, i) => {
+          {/* Výsledky (pruhy a procenta) jen když někdo hlasoval. Majitel a lidé po hlasování jinak
+              viděli všude "0 %" u ankety bez hlasů. */}
+          {(() => { const results = poll.showResults && poll.total > 0; return options.map((opt, i) => {
             const percent = poll.total > 0 ? Math.round(((opt.votes ?? 0) / poll.total) * 100) : 0;
             const mine = myVote === i;
             return (
               <button
                 key={i}
                 type="button"
-                className={`post-poll-option${poll.showResults ? ' results' : ''}${mine ? ' mine' : ''}${poll.winner === i && poll.ended ? ' winner' : ''}`}
+                className={`post-poll-option${results ? ' results' : ''}${mine ? ' mine' : ''}${poll.winner === i && poll.ended ? ' winner' : ''}`}
                 onClick={() => vote(i)}
                 disabled={!poll.canVote || voting}
                 aria-pressed={mine}
               >
-                {poll.showResults && <span className="post-poll-bar" style={{ width: `${percent}%` }} aria-hidden="true" />}
+                {results && <span className="post-poll-bar" style={{ width: `${percent}%` }} aria-hidden="true" />}
                 <span className="post-poll-label">
                   {mine && <UiIcon name="check" size={14} />}
                   {opt.text}
                 </span>
-                {poll.showResults && <span className="post-poll-percent">{percent} %</span>}
+                {results && <span className="post-poll-percent">{percent} %</span>}
               </button>
             );
-          })}
+          }); })()}
+          {poll.showResults && poll.total === 0 && <p className="post-poll-empty">{t('pollNoVotesYet')}</p>}
           <p className="post-poll-meta">
             {t('pollVotes').replace('{n}', String(poll.total))}
             {' · '}

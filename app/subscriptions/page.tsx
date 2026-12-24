@@ -112,11 +112,17 @@ function SubscriptionsPageInner() {
   // Hledání v odběrech: i kanály nahoře podle jména.
   const shownChannels = filterBySearch(channels, query);
 
+  // Příspěvky (fotky, ankety, poznámky) nemají feed zahltit - vedle videí jich je nejvýš zhruba třetina
+  // (nejnovější se nechají). Bez videí se jich ukáže víc, ať kanál bez videí není prázdný.
+  const cappedPosts = (() => {
+    const max = filteredVideos.length === 0 ? 12 : Math.max(2, Math.ceil(filteredVideos.length / 3));
+    return [...posts].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, max);
+  })();
   const feedItems = query
     ? filteredVideos.map((v) => ({ kind: 'video' as const, item: v, created_at: v.created_at }))
     : [
         ...filteredVideos.map((v) => ({ kind: 'video' as const, item: v, created_at: v.created_at })),
-        ...posts.map((p) => ({ kind: 'post' as const, item: p, created_at: p.created_at })),
+        ...cappedPosts.map((p) => ({ kind: 'post' as const, item: p, created_at: p.created_at })),
       ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
   return (

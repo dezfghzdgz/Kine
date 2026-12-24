@@ -68,7 +68,7 @@ function formatDuration(seconds: number | null) {
 
 // Rozpozná v textu komentáře časy jako "1:23", "01:23" nebo "1:02:03" a udělá
 // z nich klikací odkazy, které přeskočí přehrávač na dané místo (jako na YouTube).
-function renderCommentContent(content: string, onSeek?: (seconds: number) => void) {
+function renderCommentContent(content: string, onSeek?: (seconds: number) => void, accent?: string | null) {
   const parts = content.split(/(\b\d{1,2}:\d{2}(?::\d{2})?\b|@[a-zA-Z0-9_]+)/g);
   return parts.map((part, i) => {
     const seconds = /^\d{1,2}:\d{2}(?::\d{2})?$/.test(part) ? parseTimestamp(part) : null;
@@ -76,9 +76,17 @@ function renderCommentContent(content: string, onSeek?: (seconds: number) => voi
       return (
         <span
           key={i}
+          className="comment-timestamp"
+          role="button"
+          tabIndex={0}
           onClick={() => onSeek(seconds)}
-          style={{ color: 'var(--text)', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSeek(seconds); } }}
+          style={accent ? ({ ['--ts']: accent } as React.CSSProperties) : undefined}
         >
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7.5V12l3 2" />
+          </svg>
           {part}
         </span>
       );
@@ -107,11 +115,13 @@ function applyReaction(c: Comment, next: 'like' | 'dislike' | null): Comment {
 }
 
 export default function CommentSection({
-  videoId, description, video, ownerId, onSeek, captions, getCurrentTime, header, moreVideos, hideDescription, defaultTab, sidePanel,
+  videoId, description, video, ownerId, accent, onSeek, captions, getCurrentTime, header, moreVideos, hideDescription, defaultTab, sidePanel,
 }: {
   videoId: string;
   description?: string | null;
   video?: VideoInfo;
+  /** Barva kanálu (tvůrce si ji vybírá) - obarví klikací časy v komentářích. */
+  accent?: string | null;
   ownerId?: string;
   onSeek?: (seconds: number) => void;
   /** Titulky videa - z nich přepis (záložka jen když nějaké jsou). */
@@ -470,7 +480,7 @@ export default function CommentSection({
               </span>
             )}
           </p>
-          <p className="comment-text">{renderCommentContent(c.content, onSeek)}</p>
+          <p className="comment-text">{renderCommentContent(c.content, onSeek, accent)}</p>
           {trustedImageUrl(c.image_url) && <img loading="lazy" decoding="async" src={trustedImageUrl(c.image_url)!} alt="" className="comment-image" />}
           <div className="comment-actions">
             <button

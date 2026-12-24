@@ -1,3 +1,37 @@
+KINE web: přepínač motivu, časy v komentářích + vše z 0179 (anketa, tlačítka, Odběry, kanál)
+(dodávka kine-0180-2026-12-24 - obsahuje i předchozí 0179 a 0178, stačí nahrát tenhle jeden ZIP)
+==========================================================================================
+
+CO JE NOVÉ OPROTI 0179
+- Přepínač motivu (nabídka profilu): dráha už nemá bílý konec vpravo. Je jednolitá, na koncích
+  měsíc a sluníčko, puntík je vidět na tmavém i světlém.
+- Časy v komentářích (např. 1:23): místo lacině podtrženého textu jsou to pořádné klikací chipy
+  s hodinkami, obarvené barvou kanálu (tvůrce si ji vybírá; bez vlastní barvy jsou v barvě appky).
+  Pozn.: barva se bere z profiles.brand_color - když ji tvůrce nemá nastavenou, je výchozí.
+
+CO BYLO V 0179 (je tu taky)
+- Anketa bez hlasů neukazuje "0 %" u voleb; napíše "Zatím nikdo nehlasoval".
+- Tlačítka pod videem (Sdílet, Playlist, Stáhnout, ⋯) drží pohromadě.
+- V Odběrech je příspěvků nejvýš zhruba třetina proti videím.
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+
+KINE web: anketa bez hlasů, tlačítka pod videem, míň příspěvků v Odběrech
+(dodávka kine-0179-2026-12-24 - navazuje na 0178)
+==========================================================================================
+
+CO JE OPRAVENÉ
+- Anketa: dokud nikdo nehlasoval, neukazuje u každé volby "0 %" (majitel a lidé po hlasování to
+  viděli jako "0 a 0"). Místo toho napíše "Zatím nikdo nehlasoval".
+- Tlačítka pod videem (Sdílet, Playlist, Stáhnout, ⋯) drží pohromadě - když se nevejdou vedle
+  hodnocení, spadnou pod něj celá skupina, ne po jednom (dřív zůstalo Stáhnout + ⋯ osamělé).
+- Odběry: příspěvky (fotky, ankety, poznámky) už feed nezahltí - vedle videí jich je nejvýš zhruba
+  třetina (nejnovější se nechají). Kanál bez videí ukáže příspěvků víc.
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+
 KINE web: jméno na kanálu se neláme po písmenech, hezčí posuvníky
 (dodávka kine-0178-2026-12-24 - navazuje na 0177)
 ==========================================================================================
