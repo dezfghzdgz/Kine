@@ -568,14 +568,15 @@ export default function ChannelStatsPage() {
         <div className="panel">
           <p className="panel-heading">{t('topVideoLabel')}</p>
           {topVideo ? (
-            <Link href={`/watch/${topVideo.id}`} style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+            <Link href={`/watch/${topVideo.id}`} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <div style={{ width: 64, height: 36, borderRadius: 6, overflow: 'hidden', flexShrink: 0, background: 'var(--panel-raised)' }}>
                 {topVideo.thumbnail_url && (
                   <Image src={topVideo.thumbnail_url} alt={topVideo.title} width={64} height={36} style={{ objectFit: 'cover' }} />
                 )}
               </div>
-              <div>
-                <p style={{ fontSize: 13, fontWeight: 600, margin: 0 }}>{topVideo.title}</p>
+              {/* Vedle náhledu jen když se název vejde rozumně, jinak pod něj; nejvýš tři řádky. */}
+              <div style={{ flex: '1 1 130px', minWidth: 0 }}>
+                <p title={topVideo.title} style={{ fontSize: 13, fontWeight: 600, margin: 0, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{topVideo.title}</p>
                 <p style={{ fontSize: 12, color: 'var(--text-faint)', margin: 0 }}>{topVideo.views} {t('views')}</p>
               </div>
             </Link>

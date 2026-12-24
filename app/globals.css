@@ -96,27 +96,38 @@
   height: 10px;
 }
 
-::-webkit-scrollbar-track {
-  background: var(--bg);
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 ::-webkit-scrollbar-thumb {
   background: var(--panel-raised);
   border-radius: var(--radius-pill);
-  border: 2px solid var(--bg);
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--border);
+  background-clip: padding-box;
 }
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--panel-raised) var(--bg);
+/* Firefox (nezná ::-webkit-scrollbar). V Chromu by tyhle vlastnosti posuvník přepnuly na systémový -
+   ve Windows s černým pruhem a šipkami (bylo vidět v levém menu). */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--panel-raised) transparent;
+  }
 }
 
 html, body {
   height: 100%;
+}
+/* Ozdoby přes okraj (záře na O Kine) nesmí stránku rozšířit do strany. */
+body {
+  overflow-x: clip;
 }
 
 body {
@@ -1692,6 +1703,12 @@ html[data-theme="light"] .profile-avatar-small {
   cursor: pointer;
   overflow: hidden;
   white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.profile-trigger-name {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
@@ -5791,7 +5808,6 @@ a,
   overflow-y: hidden;
   padding-bottom: 8px;
   scroll-snap-type: x proximity;
-  scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -8163,7 +8179,6 @@ input:focus, textarea:focus, select:focus {
   gap: 10px;
   overflow-x: auto;
   padding: 0 14px 12px;
-  scrollbar-width: thin;
 }
 
 .chapter-item {
@@ -11288,6 +11303,9 @@ html:has(.player-dock) {
 }
 .channel-head-row {
   display: flex;
+  /* Zalamuje se podle skutečného místa (levé menu a zvětšení stránky ho uberou i na širokém okně):
+     když vedle tlačítek nezbude na jméno dost, jdou tlačítka pod něj - dřív se jméno lámalo po písmenech. */
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 20px;
   padding: 0 8px;
@@ -11310,7 +11328,7 @@ html:has(.player-dock) {
   object-fit: cover;
 }
 .channel-info {
-  flex: 1;
+  flex: 1 1 280px;
   min-width: 0;
   padding-top: 12px;
 }
@@ -13953,7 +13971,6 @@ button.home-posts-hide:hover {
   overflow-y: hidden;
   padding-bottom: 6px;
   scroll-snap-type: x proximity;
-  scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
 }
 .home-post-card {
@@ -17818,7 +17835,6 @@ html {
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
   padding-bottom: 8px;
-  scrollbar-width: thin;
 }
 .live-rail > * {
   scroll-snap-align: start;
@@ -18305,7 +18321,6 @@ html {
   max-height: calc(100vh - 32px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
   padding-right: 2px;
 }
 .watch-side-column > .playlist-panel { margin-bottom: 14px; }

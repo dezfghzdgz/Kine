@@ -113,7 +113,7 @@ export default function ProfileMenu({
         <span className="profile-avatar-small">
           {avatarUrl ? <ProfileImage src={avatarUrl} alt={username} /> : null}
         </span>
-        {username}
+        <span className="sidebar-label profile-trigger-name" title={username}>{username}</span>
       </button>
 
       {open && (

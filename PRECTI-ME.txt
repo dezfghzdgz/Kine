@@ -1,3 +1,19 @@
+KINE web: jméno na kanálu se neláme po písmenech, hezčí posuvníky
+(dodávka kine-0178-2026-12-24 - navazuje na 0177)
+==========================================================================================
+
+CO JE OPRAVENÉ
+- Kanál: když je tlačítek hodně (moderátor) a místa málo, jdou pod jméno. Dřív jméno zmáčkla do
+  úzkého sloupce.
+- Posuvníky ve Windows: konec černého pruhu se šipkami (levé menu i jinde).
+- Statistiky: název nejsledovanějšího videa už není v úzkém sloupci.
+- Levé menu: dlouhá přezdívka končí třemi tečkami, neusekne se. Odběry: širší místo na jméno.
+- O Kine nejde posunout do strany.
+- Nový supabase-kontrola-vseho.sql (jen čte): vypíše, které migrace v databázi chybí.
+
+POSTUP
+1. Rozbal ZIP a obsah přetáhni do GitHubu (Kine) - Commit. Žádná migrace ani nastavení.
+
 KINE web: podržet pro smazání, tlačítka s průběhem, klouzavé záložky a další drobné pohyby
 (dodávka kine-0177-2026-12-23 - navazuje na 0176)
 ==========================================================================================

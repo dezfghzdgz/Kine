@@ -124,24 +124,19 @@ function SubscriptionsPageInner() {
       <p className="section-title">{t('subscriptionsTitle')}</p>
 
       {query && filteredVideos.length === 0 && shownChannels.length === 0 && <ScopedSearchEmpty query={rawQuery} />}
-      <div style={{ display: 'flex', gap: 20, overflowX: 'auto', paddingBottom: 20, marginBottom: 28 }}>
+      <div style={{ display: 'flex', gap: 10, overflowX: 'auto', paddingBottom: 20, marginBottom: 28 }}>
         {shownChannels.map((c: any) => (
           <Link
             key={c.id}
             href={`/channel/${c.id}`}
-            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, flexShrink: 0, width: 84 }}
+            style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, flexShrink: 0, width: 104 }}
           >
             <span className="creator-avatar" style={{ width: 64, height: 64, overflow: 'hidden' }}>
               {c.avatar_url ? <ProfileImage src={c.avatar_url} alt={c.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : null}
             </span>
-            <span
-              style={{
-                fontSize: 12, textAlign: 'center', color: 'var(--text-dim)', lineHeight: 1.3,
-                display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
-                overflow: 'hidden', wordBreak: 'break-word', width: '100%',
-              }}
-            >
-              {c.display_name ?? c.username}
+            {/* Jeden řádek: dlouhé jméno končí třemi tečkami (celé je v bublině), neláme se uprostřed slova. */}
+            <span style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 3, width: '100%', fontSize: 12, lineHeight: 1.3, color: 'var(--text-dim)' }}>
+              <span title={c.display_name ?? c.username} style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.display_name ?? c.username}</span>
               <VerifiedBadge tier={c.verification_tier} />
             </span>
           </Link>
