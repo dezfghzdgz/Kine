@@ -60,6 +60,17 @@ test('skupina se srovná k sobě a posouvá i kopíruje jako jeden kus', () => {
   assert.equal(P.group(p, [x]), p);
   assert.ok(P.ungroup(p, w).clips.every((c) => !c.group));
 });
+test('přesun na jiné místo a skok mezi střihy', () => {
+  let p = make(['a', 0, 2], ['b', 0, 3], ['a', 2, 4], ['b', 3, 4]);
+  const [w, x, y, z] = p.clips.map((c) => c.id);
+  assert.deepEqual(P.placeUnit(p, w, 2).clips.map((c) => c.id), [x, y, w, z]);
+  assert.deepEqual(P.placeUnit(p, z, 0).clips.map((c) => c.id), [z, w, x, y]);
+  assert.equal(P.placeUnit(p, x, 1), p);
+  const g = P.group(p, [w, x]);
+  assert.deepEqual(P.placeUnit(g, x, 9).clips.map((c) => c.id), [y, z, w, x]);
+  assert.deepEqual(P.unitSpans(g).map((u) => [u.ids.length, u.start, u.end]), [[2, 0, 5], [1, 5, 7], [1, 7, 8]]);
+  assert.deepEqual([P.nextCut(p, 0, 1), P.nextCut(p, 2, 1), P.nextCut(p, 7.5, 1), P.nextCut(p, 5.1, -1), P.nextCut(p, 6, -1), P.nextCut(p, 0, -1)], [2, 5, 8, 2, 5, 0]);
+});
 test('smazání uklidí nepoužité video; poškozený projekt neprojde nebo se opraví', () => {
   const p = make(['a', 0, 1], ['b', 0, 1]);
   assert.deepEqual(Object.keys(P.removeClips(p, [p.clips[0].id]).medias), ['b']);

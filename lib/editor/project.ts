@@ -160,6 +160,31 @@ export function moveUnit(p: Project, id: string, dir: -1 | 1): Project {
   return { ...p, clips: list.flat() };
 }
 
+/** Začátky celků (střih nebo skupina) - kam jde při přesouvání pustit. */
+export function unitSpans(p: Project): { ids: string[]; start: number; end: number }[] {
+  let t = 0;
+  return units(p).map((u) => {
+    const start = t;
+    t += u.reduce((s, c) => s + clipSeconds(c), 0);
+    return { ids: u.map((c) => c.id), start, end: t };
+  });
+}
+/** Přesune střih (nebo celou skupinu) na místo `to` mezi ostatními celky (0 = úplně první). */
+export function placeUnit(p: Project, id: string, to: number): Project {
+  const list = units(p);
+  const i = list.findIndex((u) => u.some((c) => c.id === id));
+  if (i < 0 || clamp(to, 0, list.length - 1) === i) return p;
+  const [u] = list.splice(i, 1);
+  list.splice(clamp(to, 0, list.length), 0, u);
+  return { ...p, clips: list.flat() };
+}
+/** Nejbližší začátek střihu před / za časem `t` (konec videa se počítá taky). */
+export function nextCut(p: Pick<Project, 'clips'>, t: number, dir: -1 | 1): number {
+  const marks = [...startsOf(p), totalSeconds(p)];
+  // Kousek po začátku střihu "zpátky" vrátí na jeho začátek, podruhé až na ten předchozí.
+  return dir > 0 ? (marks.find((m) => m > t + 0.05) ?? marks[marks.length - 1]) : ([...marks].reverse().find((m) => m < t - 0.25) ?? 0);
+}
+
 export function duplicate(p: Project, id: string): Project {
   const list = units(p);
   const i = list.findIndex((u) => u.some((c) => c.id === id));

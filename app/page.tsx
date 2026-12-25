@@ -37,6 +37,7 @@ import {
 import { impressionsSnapshot, recordImpressions, clearImpression } from '@/lib/feedImpressions';
 import { reportHandledError } from '@/lib/errorReporter';
 import { gameTagSets } from '@/lib/games';
+import { FIRST_PAGE, commonCandidateQueries, daysAgo, feedQuery as feedQueryOf, isMissingColumn, pageQuery, usablePublicFeed, type PublicFeed } from '@/lib/publicFeed';
 import { loadFollowedGames } from '@/lib/gamesData';
 import type { Block } from '@/lib/homeRecommendation';
 import {
@@ -54,15 +55,8 @@ import { anonViewerKey, seededUnit, sessionSeed } from '@/lib/seededRandom';
 import { isSpark, nearMissSparks } from '@/lib/videoBlocks';
 import { VideoBlockRow } from '@/components/SparksShelf';
 
-const VIDEO_COLUMNS =
-  'id, title, thumbnail_url, views, duration_seconds, width, height, created_at, category, hashtags, owner_id, cloudflare_video_id, scheduled_at, is_premiere, profiles!videos_owner_id_fkey(username, display_name, avatar_url)';
-/** Navíc pro doporučování: jazyk videa a kvalita (videos.engagement z supabase-migration-doporucovani-vykon.sql). */
-const RANK_COLUMNS = `${VIDEO_COLUMNS}, language, engagement`;
 /** Bez migrace sloupec engagement chybí - pak se jede po staru (bez kvality), nic nespadne. */
 let rankColumns = true;
-function isMissingColumn(error: { code?: string; message?: string } | null | undefined): boolean {
-  return !!error && (error.code === '42703' || /column .* does not exist/i.test(error.message ?? ''));
-}
 
 /**
  * Jak hlavní stránka vybírá (lib/homeRecommendation.ts):
@@ -77,7 +71,6 @@ function isMissingColumn(error: { code?: string; message?: string } | null | und
  * dostane šanci něco jiného. Když zásoba dochází, dobere se další stránka
  * časové osy.
  */
-const FIRST_PAGE = FEED_BATCH * 2;
 /** Kolik karet přibude najednou (jedna "dávka" na stránce). */
 const CHUNK = FEED_BATCH;
 /** Pod tolik nevydaných kandidátů se dobere další stránka časové osy. */
@@ -197,30 +190,18 @@ function freshSnapshot(): FeedSnapshot | null {
   return feedSnapshot;
 }
 
-/** Veřejná hotová videa do `cutoff` (základ všech dotazů hlavní stránky). */
-function feedQuery(cutoff: string) {
-  return supabase
-    .from('videos')
-    .select(rankColumns ? RANK_COLUMNS : VIDEO_COLUMNS)
-    .eq('status', 'ready')
-    .eq('visibility', 'public')
-    .lte('created_at', cutoff)
-    .or(`scheduled_at.is.null,scheduled_at.lte.${cutoff},is_premiere.eq.true`);
-}
+const feedQuery = (cutoff: string) => feedQueryOf(supabase, cutoff, rankColumns);
+const queryPage = (from: number, size: number, cutoff: string) => pageQuery(supabase, from, size, cutoff, rankColumns);
 
-/**
- * Jedna stránka časové osy (od `from`, videa do `cutoff`). Druhé řazení podle
- * id drží stránky pevné i u videí nahraných ve stejnou chvíli (jinak by se
- * mezi stránkami mohla prohodit - jedno dvakrát, jiné nikdy).
- */
-function queryPage(from: number, size: number, cutoff: string) {
-  return feedQuery(cutoff)
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: true })
-    .range(from, from + size - 1);
+/** Společná část stránky ze serveru (mezipaměť); null = nejde, prohlížeč se zeptá databáze sám. */
+async function loadPublicFeed(): Promise<PublicFeed | null> {
+  try {
+    const res = await fetch('/api/feed/public', { signal: AbortSignal.timeout(4000) });
+    return res.ok ? usablePublicFeed(await res.json(), Date.now()) : null;
+  } catch {
+    return null;
+  }
 }
-
-const daysAgo = (cutoff: string, days: number) => new Date(Date.parse(cutoff) - days * 24 * 3600 * 1000).toISOString();
 
 /**
  * Kandidáti mimo časovou osu. Časová osa jde od nejnovějšího - starší, ale
@@ -235,20 +216,11 @@ const daysAgo = (cutoff: string, days: number) => new Date(Date.parse(cutoff) - 
  */
 async function loadCandidates(
   cutoff: string,
-  who: { subscribedIds: Set<string>; topCategories: string[]; topHashtags: string[]; gameTags: string[] } | null
+  who: { subscribedIds: Set<string>; topCategories: string[]; topHashtags: string[]; gameTags: string[] } | null,
+  /** Společní kandidáti ze serveru (mezipaměť), nebo null. */
+  common: any[] | null = null
 ): Promise<any[]> {
-  const sources: PromiseLike<{ data: any[] | null; error: any }>[] = [
-    feedQuery(cutoff).gte('created_at', daysAgo(cutoff, 7)).order('views', { ascending: false }).limit(24),
-    feedQuery(cutoff)
-      .not('scheduled_at', 'is', null)
-      .gte('scheduled_at', daysAgo(cutoff, 7))
-      .lte('scheduled_at', cutoff)
-      .order('scheduled_at', { ascending: false })
-      .limit(16),
-  ];
-  if (rankColumns) {
-    sources.push(feedQuery(cutoff).gte('created_at', daysAgo(cutoff, 90)).not('engagement', 'is', null).order('engagement', { ascending: false }).limit(24));
-  }
+  const sources: PromiseLike<{ data: any[] | null; error: any }>[] = common ? [Promise.resolve({ data: common, error: null })] : commonCandidateQueries(supabase, cutoff, rankColumns);
   if (who && who.subscribedIds.size > 0) {
     // Adresa dotazu má limit délky - stačí 150 kanálů.
     const ids = [...who.subscribedIds].slice(0, 150);
@@ -269,7 +241,7 @@ async function loadCandidates(
   if (rankColumns && results.some((r) => isMissingColumn(r.error))) {
     // Migrace ještě není spuštěná - znovu bez nových sloupců.
     rankColumns = false;
-    return loadCandidates(cutoff, who);
+    return loadCandidates(cutoff, who, common);
   }
   return mergeCandidates(results.map((r) => (r.error ? null : (r.data as any[]))));
 }
@@ -492,6 +464,8 @@ export default function HomePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Pořadí načtení: když se spustí nové (jiný účet, další pokus), staré už na stránku nic nepřidá. */
+  const loadSeqRef = useRef(0);
   function resetFeedState() {
     ctxRef.current = null;
     offsetRef.current = 0;
@@ -623,14 +597,13 @@ export default function HomePage() {
   async function loadInitial() {
     // První stránka videí jde do databáze hned, souběžně s tím, co o divákovi
     // víme (odběry, historie...) - dřív čekala, až dorazí všechno ostatní.
-    const cutoff = new Date().toISOString();
-    const now = Date.parse(cutoff);
+    // Společná část jde ze serveru (mezipaměť pro všechny), dotazy do databáze jen když to nejde.
+    const seq = ++loadSeqRef.current;
+    const shared = loadPublicFeed();
+    const now = Date.now();
     // Přihlášení napřed připravit (z paměti prohlížeče; prošlý token se tu obnoví) -
     // první dotaz po obnovení stránky jinak mohl odejít dřív a spadnout.
     await supabase.auth.getSession().catch(() => null);
-    // Pozor: dotaz Supabase se odešle až při "await"/then() - bez then() tady by
-    // první stránka čekala na profil a historii a souběh by byl jen naoko.
-    const firstPage = queryPage(0, FIRST_PAGE, cutoff).then((res) => res);
     const { data: authData } = await supabase.auth.getUser();
     const user = authData.user ?? null;
 
@@ -694,6 +667,11 @@ export default function HomePage() {
       hashtagWeights = weights.hashtags;
     }
 
+    const ready = await shared;
+    if (ready && !ready.rank) rankColumns = false;
+    const cutoff = ready?.cutoff ?? new Date(now).toISOString();
+    const firstPage = ready ? undefined : queryPage(0, FIRST_PAGE, cutoff).then((res) => res);
+
     const topCategoryList = topInterests(categoryWeights, 3);
     const topHashtagList = topInterests(hashtagWeights, 8);
     // Semínko na ~30 minut: obnovení stránky (F5) feed nepřehází, další posezení ano.
@@ -719,6 +697,7 @@ export default function HomePage() {
       cutoff,
       now,
     };
+    if (seq !== loadSeqRef.current) return;
     resetFeedState();
     ctxRef.current = ctx;
 
@@ -727,7 +706,8 @@ export default function HomePage() {
     let candidatesReady: any[] | null = null;
     const candidates = loadCandidates(
       cutoff,
-      user ? { subscribedIds, topCategories: topCategoryList, topHashtags: topHashtagList, gameTags: [...gameSets.strong] } : null
+      user ? { subscribedIds, topCategories: topCategoryList, topHashtags: topHashtagList, gameTags: [...gameSets.strong] } : null,
+      ready?.candidates ?? null
     )
       .then((items) => {
         candidatesReady = items;
@@ -735,8 +715,10 @@ export default function HomePage() {
       })
       .catch(() => [] as any[]);
     await Promise.race([candidates, wait(800)]);
+    if (seq !== loadSeqRef.current) return;
 
-    const rows = await fetchPage(ctx, FIRST_PAGE, firstPage);
+    const rows = ready ? takeRows(ctx, FIRST_PAGE, ready.page) : await fetchPage(ctx, FIRST_PAGE, firstPage);
+    if (seq !== loadSeqRef.current) return;
     if (candidatesReady) admit(candidatesReady, ctx);
     else {
       void candidates.then((items) => {
@@ -784,7 +766,11 @@ export default function HomePage() {
       ({ data, error, status } = await queryPage(from, size, ctx.cutoff));
     }
     if (error) throw Object.assign(new Error(error.message || 'Dotaz na videa spadl'), { code: error.code, status });
-    const rows = (data ?? []) as any[];
+    return takeRows(ctx, size, (data ?? []) as any[], from);
+  }
+
+  /** Stránka časové osy do zásoby. */
+  function takeRows(ctx: FeedContext, size: number, rows: any[], from = 0) {
     offsetRef.current = from + rows.length;
     // Kratší stránka, než jsme chtěli, znamená konec časové osy.
     if (rows.length < size) chronoDoneRef.current = true;
@@ -821,12 +807,12 @@ export default function HomePage() {
    * karty, které byly dávno na obrazovce - a právě tam appka viditelně
    * škubla.
    */
-  function appendChunk(chunk: any[], ctx: FeedContext) {
+  function appendChunk(chunk: any[], ctx: FeedContext, replace = false) {
     chunk.forEach((v: any) => seenIdsRef.current.add(v.id));
     const sparksVideos = chunk.filter(isSpark);
     const longVideos = chunk.filter((v: any) => !isSpark(v));
     const nextBlocks = buildBlocks(longVideos, sparksVideos, ctx.preference);
-    setBlocks((prev) => [...(prev ?? []), ...nextBlocks]);
+    setBlocks((prev) => (replace ? nextBlocks : [...(prev ?? []), ...nextBlocks]));
 
     // Proužky "kde jsi skončil" z historie, kterou už máme (dřív dotaz na každou dávku).
     const progress: Record<string, number> = {};
@@ -856,7 +842,7 @@ export default function HomePage() {
 
       const admitted = isFirst ? [...poolRef.current] : [];
       const chunk = takeChunk(ctx);
-      if (chunk.length > 0) appendChunk(chunk, ctx);
+      if (chunk.length > 0) appendChunk(chunk, ctx, isFirst);
       const more = poolRef.current.length > 0 || !chronoDoneRef.current;
       setHasMore(more);
 

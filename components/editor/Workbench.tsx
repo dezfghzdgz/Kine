@@ -1,13 +1,13 @@
 'use client';
 
 /** Střižna Kine Editoru: náhled, časová osa s pevnou čárou uprostřed a dole nástroje podle toho, co je vybrané. */
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { FITS, FORMATS, HITS, LOOKS, MAX_SECONDS, SOUNDS, SPEEDS, TEXT_STYLES, TRANSITIONS, clamp, clipSeconds, duplicate, frameSize, group, locate, moveUnit, patchClips, removeClips, splitAt, startsOf, totalSeconds, trim, uid, ungroup, unitOf, type Clip, type Project, type SoundKind, type TextItem } from '@/lib/editor/project';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FITS, FORMATS, HITS, LOOKS, MAX_SECONDS, SOUNDS, SPEEDS, TEXT_STYLES, TRANSITIONS, clamp, clipSeconds, duplicate, frameSize, group, locate, moveUnit, nextCut, patchClips, placeUnit, removeClips, splitAt, startsOf, totalSeconds, trim, uid, ungroup, unitOf, unitSpans, type Clip, type Project, type SoundKind, type TextItem } from '@/lib/editor/project';
 import { Player } from '@/lib/editor/player';
 import { probe } from '@/lib/editor/media';
 import { saveMedia, saveProject } from '@/lib/editor/store';
 import { native, nativeClipFile, nativeClips } from '@/lib/editor/native';
-import { Icon, clock, type Files, type IconName, type T } from './Editor';
+import { Icon, clock, type Files, type IconName, type Strip, type T } from './Editor';
 import AutoPanel from './AutoPanel';
 import ExportPanel from './ExportPanel';
 
@@ -32,6 +32,18 @@ export default function Workbench({ t, first, files, importFiles, note, onNote, 
   const scroller = useRef<HTMLDivElement>(null);
   const following = useRef(false);
   const px = PX[scale];
+  /** Počítač s myší: osa stojí a čára po ní jezdí (v telefonu stojí čára a posouvá se osa). */
+  const [mouse, setMouse] = useState(false);
+  const [drag, setDrag] = useState<{ ids: string[]; dx: number; from: number; to: number; width: number } | null>(null);
+  const [dropping, setDropping] = useState(false);
+  const dragged = useRef(false);
+  useEffect(() => {
+    const q = window.matchMedia('(hover: hover) and (pointer: fine)');
+    const set = () => setMouse(q.matches);
+    set();
+    q.addEventListener('change', set);
+    return () => q.removeEventListener('change', set);
+  }, []);
 
   /** `record: false` = průběžný krok tažení (Zpět se vrátí před celé tažení). */
   const change = useCallback((next: Project, record = true) => {
@@ -55,9 +67,15 @@ export default function Workbench({ t, first, files, importFiles, note, onNote, 
   const scrollTo = useCallback((sec: number) => {
     const el = scroller.current;
     if (!el) return;
+    const x = sec * px;
+    if (mouse) {
+      if (x < el.scrollLeft || x > el.scrollLeft + el.clientWidth - 60) el.scrollLeft = Math.max(0, x - 60);
+      return;
+    }
+    if (Math.abs(el.scrollLeft - x) < 0.5) return;
     following.current = true;
-    el.scrollLeft = sec * px;
-  }, [px]);
+    el.scrollLeft = x;
+  }, [px, mouse]);
   const follow = useRef(scrollTo);
   follow.current = scrollTo;
   useEffect(() => {
@@ -78,7 +96,12 @@ export default function Workbench({ t, first, files, importFiles, note, onNote, 
     };
   }, [files]);
   useEffect(() => { player.current?.refresh(); }, [project]);
-  useLayoutEffect(() => { follow.current(player.current?.time ?? 0); }, [scale]);
+  useLayoutEffect(() => { follow.current(player.current?.time ?? 0); }, [scale, mouse]);
+  /** Skok na místo výsledku; přehrávání z něj pokračuje dál. */
+  const go = useCallback((sec: number) => {
+    player.current?.seek(sec);
+    follow.current(sec);
+  }, []);
 
   // Ukládání samo: chvíli po poslední změně a při odchodu.
   useEffect(() => {
@@ -129,7 +152,7 @@ export default function Workbench({ t, first, files, importFiles, note, onNote, 
   // ---- časová osa ------------------------------------------------------------------------------
   const onScroll = () => {
     const el = scroller.current;
-    if (!el) return;
+    if (!el || mouse) return;
     if (following.current) {
       following.current = false;
       return;
@@ -165,7 +188,123 @@ export default function Workbench({ t, first, files, importFiles, note, onNote, 
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', up);
   };
-  const tap = (c: Clip) => {
+  /** Čas výsledku pod ukazatelem (jen myš). */
+  const timeAt = (x: number) => {
+    const el = scroller.current!;
+    return clamp((x - el.getBoundingClientRect().left - PAD + el.scrollLeft) / px, 0, totalSeconds(now.current));
+  };
+  /** Tažení po pravítku a prázdném místě osy: čára jde za myší. */
+  const scrub = (e: React.PointerEvent) => {
+    if (!mouse) {
+      following.current = false;
+      if (player.current?.playing) player.current.pause();
+      return;
+    }
+    if (e.button !== 0 || (e.target as HTMLElement).closest('.ked-clip')) return;
+    const was = player.current?.playing;
+    player.current?.pause();
+    player.current?.seek(timeAt(e.clientX));
+    const move = (ev: PointerEvent) => player.current?.seek(timeAt(ev.clientX));
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      if (was) player.current?.play();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+  /** Přesun střihu (nebo skupiny): myší hned, prstem po podržení - jinak by se pralo s posouváním osy. */
+  const grab = (c: Clip) => (e: React.PointerEvent) => {
+    if (picking || e.button !== 0 || project.clips.length < 2) return;
+    const el = scroller.current!;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const scroll0 = el.scrollLeft;
+    const spans = unitSpans(now.current);
+    const from = spans.findIndex((u) => u.ids.includes(c.id));
+    const me = spans[from];
+    const len = me.end - me.start;
+    let on = false;
+    let to = from;
+    let x = x0;
+    const begin = () => {
+      on = true;
+      dragged.current = true;
+      player.current?.pause();
+      if (!mouse) navigator.vibrate?.(15);
+      place();
+    };
+    const place = () => {
+      const dx = x - x0 + (el.scrollLeft - scroll0);
+      const mid = me.start + len / 2 + dx / px;
+      to = spans.filter((u, i) => i !== from && (u.start + u.end) / 2 + (i > from ? -len / 2 : len / 2) < mid).length;
+      setDrag({ ids: me.ids, dx, from, to, width: len * px });
+    };
+    const hold = mouse ? 0 : window.setTimeout(begin, 350);
+    const edge = window.setInterval(() => {
+      if (!on) return;
+      const box = el.getBoundingClientRect();
+      const by = x < box.left + 40 ? -14 : x > box.right - 40 ? 14 : 0;
+      if (by) {
+        following.current = true;
+        el.scrollLeft += by;
+        place();
+      }
+    }, 30);
+    const move = (ev: PointerEvent) => {
+      x = ev.clientX;
+      if (on) place();
+      else if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > (mouse ? 5 : 9)) {
+        if (mouse) begin();
+        else end();
+      }
+    };
+    const still = (ev: TouchEvent) => { if (on) ev.preventDefault(); };
+    const end = () => {
+      window.clearTimeout(hold);
+      window.clearInterval(edge);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', drop);
+      window.removeEventListener('pointercancel', cancel);
+      el.removeEventListener('touchmove', still);
+      setDrag(null);
+    };
+    const drop = () => {
+      end();
+      if (!on) return;
+      change(placeUnit(now.current, c.id, to));
+      setSelected(c.id);
+      setPanel(null);
+      follow.current(player.current?.time ?? 0);
+      // Kliknutí, které po puštění ještě přijde, výběr nepřepne.
+      window.setTimeout(() => { dragged.current = false; }, 60);
+    };
+    const cancel = () => {
+      end();
+      dragged.current = false;
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', cancel);
+    el.addEventListener('touchmove', still, { passive: false });
+  };
+  /** O kolik je střih při přesouvání odsunutý, aby bylo vidět, kam se vloží. */
+  const shiftOf = (id: string): number => {
+    if (!drag) return 0;
+    if (drag.ids.includes(id)) return drag.dx;
+    const i = unitSpans(project).findIndex((u) => u.ids.includes(id));
+    if (drag.to > drag.from && i > drag.from && i <= drag.to) return -drag.width;
+    if (drag.to < drag.from && i >= drag.to && i < drag.from) return drag.width;
+    return 0;
+  };
+  const tap = (c: Clip, e?: React.MouseEvent) => {
+    if (dragged.current) return;
+    if (mouse && e && !picking) {
+      go(timeAt(e.clientX));
+      setSelected(c.id);
+      if (selected !== c.id) setPanel(null);
+      return;
+    }
     if (picking) {
       const ids = unitOf(project, c.id);
       setPicking(picking.includes(c.id) ? picking.filter((x) => !ids.includes(x)) : [...picking, ...ids]);
@@ -195,8 +334,56 @@ export default function Workbench({ t, first, files, importFiles, note, onNote, 
     <Slider key={label} value={value} min={min} max={max} step={step} label={label} shown={shown} onChange={set} />
   );
 
+  // Klávesy střižny (jen když se nepíše a není otevřená výroba videa).
+  const keys = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  keys.current = (e) => {
+    if (exporting || (e.target as HTMLElement).closest?.('input:not([type=range]):not([type=checkbox]), textarea, select')) return;
+    const at_ = player.current?.time ?? 0;
+    const key = e.key.toLowerCase();
+    const ctrl = e.ctrlKey || e.metaKey;
+    const run =
+      ctrl && key === 'z' ? () => (e.shiftKey ? travel(future, past) : travel(past, future))
+      : ctrl && key === 'y' ? () => travel(future, past)
+      : ctrl || e.altKey ? null
+      : key === ' ' ? () => (player.current?.playing ? player.current.pause() : player.current?.play())
+      : key === 'arrowup' ? () => go(nextCut(now.current, at_, -1))
+      : key === 'arrowdown' ? () => go(nextCut(now.current, at_, 1))
+      : key === 'arrowleft' || key === 'arrowright' ? () => { player.current?.pause(); go(clamp(at_ + (key === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 1 : 1 / 30), 0, total)); }
+      : key === 'home' ? () => go(0)
+      : key === 'end' ? () => go(Math.max(0, total - 0.05))
+      : key === 's' ? split
+      : (key === 'delete' || key === 'backspace') && clip ? () => { change(removeClips(now.current, unit)); setSelected(null); setPanel(null); }
+      : key === 'escape' ? () => { if (picking) setPicking(null); else if (panel) setPanel(null); else setSelected(null); }
+      : null;
+    if (!run) return;
+    e.preventDefault();
+    run();
+  };
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => keys.current(e);
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
+  // Kolečko myši posouvá osu do strany, s Ctrl ji zvětšuje.
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el || !mouse) return;
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.ctrlKey) setScale((s) => clamp(s + (e.deltaY < 0 ? 1 : -1), 0, PX.length - 1));
+      else el.scrollLeft += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, [mouse]);
+
   return (
-    <main className="ked ked-bench" onKeyDown={(e) => { if (e.key === ' ' && !(e.target as HTMLElement).closest('input, textarea, button')) { e.preventDefault(); if (playing) player.current?.pause(); else player.current?.play(); } }} tabIndex={-1}>
+    <main
+      className={`ked ked-bench ${mouse ? 'mouse' : ''} ${panel && !picking ? 'has-panel' : ''}`}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setDropping(true); } }}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false); }}
+      onDrop={(e) => { e.preventDefault(); setDropping(false); void addVideos(Array.from(e.dataTransfer.files)); }}
+    >
       <header className="ked-top">
         <button type="button" className="ked-icon" aria-label={t('close')} onClick={() => void leave()}><Icon name="back" /></button>
         <input className="ked-title" value={project.title} placeholder={t('untitled')} aria-label={t('untitled')} maxLength={80} onChange={(e) => change({ ...now.current, title: e.target.value }, false)} />
@@ -208,10 +395,19 @@ export default function Workbench({ t, first, files, importFiles, note, onNote, 
         {project.clips.length === 0 && <p>{t('empty')}</p>}
       </div>
 
+      <input className="ked-seek" type="range" min={0} max={Math.max(0.01, total)} step={0.01} value={Math.min(time, total)} aria-label={t('seek')} disabled={total <= 0} onChange={(e) => go(Number(e.target.value))} />
       <div className="ked-bar">
         <span className="ked-time">{clock(time)} / {clock(total)}</span>
+        <span className="ked-transport">
+        <button type="button" className="ked-icon" aria-label={t('prevCut')} title={t('prevCut')} disabled={total <= 0} onClick={() => go(nextCut(now.current, player.current?.time ?? 0, -1))}><Icon name="prev" /></button>
         <button type="button" className="ked-play" aria-label={t(playing ? 'pause' : 'play')} onClick={() => (playing ? player.current?.pause() : player.current?.play())}><Icon name={playing ? 'pause' : 'play'} /></button>
+        <button type="button" className="ked-icon" aria-label={t('nextCut')} title={t('nextCut')} disabled={total <= 0} onClick={() => go(nextCut(now.current, player.current?.time ?? 0, 1))}><Icon name="next" /></button>
+        </span>
         <span className="ked-bar-end">
+        <span className="ked-scale">
+          <button type="button" className="ked-icon" aria-label={t('zoomOut')} disabled={scale === 0} onClick={() => setScale(scale - 1)}><Icon name="minus" /></button>
+          <button type="button" className="ked-icon" aria-label={t('zoomIn')} disabled={scale === PX.length - 1} onClick={() => setScale(scale + 1)}><Icon name="plus" /></button>
+        </span>
           <button type="button" className="ked-icon" aria-label={t('undo')} disabled={past.current.length === 0} onClick={() => travel(past, future)}><Icon name="undo" /></button>
           <button type="button" className="ked-icon" aria-label={t('redo')} disabled={future.current.length === 0} onClick={() => travel(future, past)}><Icon name="redo" /></button>
         </span>
@@ -219,7 +415,7 @@ export default function Workbench({ t, first, files, importFiles, note, onNote, 
       {(note || total > MAX_SECONDS) && <p className="ked-note" onClick={() => onNote('')}>{note || t('tooLong')}</p>}
 
       <div className="ked-line">
-        <div className="ked-track" ref={scroller} onScroll={onScroll} onPointerDown={() => { following.current = false; if (player.current?.playing) player.current.pause(); }}>
+        <div className="ked-track" ref={scroller} onScroll={onScroll} onPointerDown={scrub} onClick={(e) => { if (mouse && !dragged.current && !(e.target as HTMLElement).closest('.ked-clip')) setSelected(null); }}>
           <span className="ked-half" />
           <div className="ked-inner" style={{ width: total * px }}>
             <div className="ked-ruler">
@@ -230,16 +426,9 @@ export default function Workbench({ t, first, files, importFiles, note, onNote, 
               const strip = files.strips.get(c.media);
               const m = project.medias[c.media];
               const sel = picking ? picking.includes(c.id) : unit.includes(c.id);
-              const tiles = strip ? Math.ceil(w / strip.w) : 0;
               return (
-                <div key={c.id} className={`ked-clip ${sel ? 'sel' : ''} ${c.group ? 'grouped' : ''}`} style={{ left: starts[i] * px, width: Math.max(4, w - 2) }} role="button" tabIndex={0} aria-label={m?.name} onClick={() => tap(c)} onKeyDown={(e) => { if (e.key === 'Enter') tap(c); }}>
-                  <div className="ked-tiles">
-                    {strip && m && Array.from({ length: Math.min(80, tiles) }, (_, k) => {
-                      const src = c.in + ((k + 0.5) * strip.w * c.speed) / px;
-                      const n = clamp(Math.floor((src / m.duration) * strip.count), 0, strip.count - 1);
-                      return <b key={k} style={{ width: strip.w, backgroundImage: `url(${strip.url})`, backgroundPosition: `-${n * strip.w}px 0`, backgroundSize: `${strip.w * strip.count}px 100%` }} />;
-                    })}
-                  </div>
+                <div key={c.id} className={`ked-clip ${sel ? 'sel' : ''} ${c.group ? 'grouped' : ''} ${drag?.ids.includes(c.id) ? 'dragging' : ''}`} style={{ left: starts[i] * px, width: Math.max(4, w - 2), ...(drag ? { transform: `translateX(${shiftOf(c.id)}px)` } : {}) }} role="button" tabIndex={0} aria-label={m?.name} onPointerDown={grab(c)} onContextMenu={(e) => e.preventDefault()} onClick={(e) => tap(c, e)} onKeyDown={(e) => { if (e.key === 'Enter') tap(c); }}>
+                  {strip && m && <Tiles strip={strip} duration={m.duration} from={c.in} speed={c.speed} px={px} width={w} />}
                   {w > 60 && <span className="ked-len">{clipSeconds(c).toFixed(1)} s{c.speed !== 1 ? ` · ${c.speed}×` : ''}</span>}
                   {c.transition !== 'none' && <i className="ked-mark tr" />}
                   {[...c.hits.map((x) => ({ at: x.at, cls: 'fx' })), ...c.sounds.map((x) => ({ at: x.at, cls: 'snd' })), ...c.texts.map((x) => ({ at: x.at, cls: 'txt' }))].filter((x) => x.at >= c.in - 0.01 && x.at <= c.out).map((x, k) => <i key={k} className={`ked-mark ${x.cls}`} style={{ left: ((x.at - c.in) / c.speed) * px }} />)}
@@ -253,16 +442,15 @@ export default function Workbench({ t, first, files, importFiles, note, onNote, 
               );
             })}
             {project.music && <div className="ked-music" style={{ left: 0, width: Math.max(4, Math.min(total, (project.medias[project.music.media]?.duration ?? total) - project.music.offset) * px) }}>{project.medias[project.music.media]?.name}</div>}
+            {mouse && <div className="ked-needle free" style={{ left: Math.min(time, total) * px }} aria-hidden="true" />}
           </div>
           <span className="ked-half" />
         </div>
-        <div className="ked-needle" aria-hidden="true" />
-        <div className="ked-scale">
-          <button type="button" aria-label={t('zoomOut')} disabled={scale === 0} onClick={() => setScale(scale - 1)}><Icon name="minus" /></button>
-          <button type="button" aria-label={t('zoomIn')} disabled={scale === PX.length - 1} onClick={() => setScale(scale + 1)}><Icon name="plus" /></button>
-        </div>
+        {!mouse && <div className="ked-needle" aria-hidden="true" />}
       </div>
 
+      {mouse && !(panel && !picking) && <aside className="ked-side"><p>{t('keysHint')}</p></aside>}
+      {dropping && <div className="ked-drop">{t('dropHere')}</div>}
       {panel && !picking && (
         <section className="ked-panel">
           {panel === 'speed' && clip && <Choices items={SPEEDS.map((v) => ({ key: v, label: `${v}×` }))} value={clip.speed} onPick={(v) => patch({ speed: v })} />}
@@ -387,6 +575,21 @@ export default function Workbench({ t, first, files, importFiles, note, onNote, 
 
 
 const STEP = [10, 5, 2, 1, 1, 1];
+/** Okraj osy na počítači (stejný je v editor.css u .mouse .ked-half). */
+const PAD = 24;
+
+/** Náhledy ve střihu; při přehrávání se nekreslí znovu. */
+const Tiles = memo(function Tiles({ strip, duration, from, speed, px, width }: { strip: Strip; duration: number; from: number; speed: number; px: number; width: number }) {
+  return (
+    <div className="ked-tiles">
+      {Array.from({ length: Math.min(80, Math.ceil(width / strip.w)) }, (_, k) => {
+        const src = from + ((k + 0.5) * strip.w * speed) / px;
+        const n = clamp(Math.floor((src / duration) * strip.count), 0, strip.count - 1);
+        return <b key={k} style={{ width: strip.w, backgroundImage: `url(${strip.url})`, backgroundPosition: `-${n * strip.w}px 0`, backgroundSize: `${strip.w * strip.count}px 100%` }} />;
+      })}
+    </div>
+  );
+});
 
 function Tool({ icon, label, onClick, on, disabled }: { icon: IconName; label: string; onClick: () => void; on?: boolean; disabled?: boolean }) {
   return <button type="button" className={`ked-tool ${on ? 'on' : ''}`} onClick={onClick} disabled={disabled}><Icon name={icon} /><span>{label}</span></button>;

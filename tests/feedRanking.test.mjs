@@ -433,5 +433,13 @@ test('Sparks: jeden kanál nejede několikrát za sebou', () => {
   assert.equal(ids[1], 'b1', `druhý jiný kanál: ${ids}`);
 });
 
+const kamPF = prelozit('lib/publicFeed.ts');
+const { usablePublicFeed } = await import(join(kamPF, 'publicFeed.js'));
+test('společná část ze serveru: jen čerstvá a celá, jinak se ptá prohlížeč sám', () => {
+  const ok = { cutoff: new Date(NOW - 60000).toISOString(), rank: true, page: [{ id: 'a' }], candidates: [] };
+  assert.equal(usablePublicFeed(ok, NOW).page.length, 1);
+  for (const bad of [null, {}, { ...ok, page: [] }, { ...ok, candidates: null }, { ...ok, cutoff: 'x' }, { ...ok, cutoff: new Date(NOW - 11 * 60000).toISOString() }, { error: 'x' }]) assert.equal(usablePublicFeed(bad, NOW), null);
+});
+
 console.log(`\n${prosly} prošlo, ${padly} spadlo`);
 if (padly > 0) process.exit(1);

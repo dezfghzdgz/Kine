@@ -168,7 +168,7 @@ export default function Editor() {
   if (open) return <Workbench key={open.id} t={t} first={open} files={files.current} importFiles={importFiles} note={note} onNote={setNote} onLeave={leave} onPublish={() => router.push('/upload')} />;
 
   return (
-    <main className="ked ked-home">
+    <main className="ked ked-home" onDragOver={(e) => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }} onDrop={(e) => { e.preventDefault(); if (ready === 'yes' && !busy) void start(Array.from(e.dataTransfer.files)); }}>
       <header className="ked-top">
         {native() ? (
           <button type="button" className="ked-icon" aria-label={t('close')} onClick={() => native()?.close()}><Icon name="back" /></button>
@@ -246,6 +246,8 @@ const PATHS = {
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
   play: 'M8 5l11 7-11 7z',
   pause: 'M8 5v14M16 5v14',
+  prev: 'M6 5v14M19 6l-9 6 9 6z',
+  next: 'M18 5v14M5 6l9 6-9 6z',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
   redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3',
   split: 'M12 3v18M7 8L3 12l4 4M17 8l4 4-4 4',
