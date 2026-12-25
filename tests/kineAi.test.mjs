@@ -414,12 +414,26 @@ test('druhý názor: rozhodčí dostane přepis bez snímků a oba plány s čí
   assert.deepEqual(plan.cuts.map((c) => c.clip), ['b', 'a']);
 });
 
+test('0181: údery, rampa, výřez, montáž, co chybí a opravy titulků', () => {
+  const fx = K.sanitizeKineCutFx({ speed: 2, filter: 'teal', text: 'ahoj', textStyle: 'impact', hits: [{ at: 3, kind: 'slam' }, { at: 1, kind: 'nesmysl' }, { at: -1, kind: 'flash' }], ramp: { at: 1.5, slow: 0.1 }, blur: true, bars: 'ano', pulse: true, detail: { x: 2, y: 0.1, w: 0.2, at: 1, dur: 9 }, insert: { file: 'C:/tajne.png' } });
+  assert.deepEqual(fx, { filter: 'teal', text: 'ahoj', textStyle: 'impact', hits: [{ at: 1, kind: 'punch' }, { at: 3, kind: 'slam' }], ramp: { at: 1.5, slow: 0.3 }, blur: true, pulse: true, detail: { x: 1, y: 0.1, w: 0.2, at: 1, dur: 4 } });
+  const req = K.sanitizeKineAiRequest({ language: 'cs', style: 'montage', targetSeconds: 30, clips: [{ id: 'a', title: 'x', durationSeconds: 20, lines: [{ t0: 2, t1: 4, who: 'Hráč', text: 'spatne slysena veta' }], frames: [] }] });
+  assert.equal(req.style, 'montage');
+  const p = K.kineAiPrompt(req);
+  assert.match(p.parts.map((x) => x.text ?? '').join(' '), /gaming MONTAGE/);
+  assert.match(p.system, /"needs"/);
+  const plan = K.parseKinePlan(JSON.stringify({ title: 't', cuts: [{ clip: 9, start: 0, end: 3 }, { clip: 1, start: 1, end: 5 }], needs: [{ kind: 'image', what: 'překvapený obličej', why: 'reakce', cut: 2, at: 1, draw: 'shocked face' }, { kind: 'image', what: 'k neplatnému střihu', cut: 1 }, { kind: 'virus', what: 'x' }], subs: [{ clip: 1, t: 2.1, text: 'Správně slyšená věta' }, { clip: 1, t: 9, text: 'neexistuje' }] }), req);
+  assert.equal(plan.cuts.length, 1);
+  assert.deepEqual(plan.needs, [{ kind: 'image', what: 'překvapený obličej', why: 'reakce', cut: 1, at: 1, dur: 1.2, draw: 'shocked face' }]);
+  assert.deepEqual(plan.subs, [{ clip: 'a', t: 2.1, text: 'Správně slyšená věta' }]);
+});
+
 // ---- 0159: efekty, styl, co se v klipu děje, správce bez limitů ------------------------------------
 
 test('efekty: z odpovědi AI jen známé hodnoty v mezích, stejná pravidla jako appka', () => {
   assert.deepEqual(K.sanitizeKineCutFx(null), {});
   assert.deepEqual(K.sanitizeKineCutFx({ speed: 0.6, zoom: 1.33, focus: 'top', push: true, filter: 'bw', transition: 'flash', shake: true, text: '  NE\n{\\b1}!  ' }), { speed: 0.5, zoom: 1.35, focus: 'top', push: true, filter: 'bw', transition: 'flash', shake: true, text: 'NE b1 !' });
-  assert.deepEqual(K.sanitizeKineCutFx({ speed: 1.05, zoom: 1.01, focus: 'top', push: true, filter: 'neon', transition: 'explode', shake: 'ano', text: '   ' }), {});
+  assert.deepEqual(K.sanitizeKineCutFx({ speed: 1.05, zoom: 1.01, focus: 'top', push: true, filter: 'duhovy', transition: 'explode', shake: 'ano', text: '   ' }), {});
   // 0171: velké zadání a druhý pokus appky = méně přemýšlení, ať se plán stihne do limitu.
   {
     const clip = (n, seconds = 30) => ({ id: 'c' + n, title: 'k', durationSeconds: seconds, lines: [], frames: [] });

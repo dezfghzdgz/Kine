@@ -60,7 +60,7 @@ export const KINE_AI_MAX_SUMMARY = 800;
 // ---- efekty a styly sestřihu (stejně jako v appce: src/shared/aiEffects.ts) ------------------------
 
 export const KINE_AI_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
-export const KINE_AI_FILTERS = ['vivid', 'warm', 'cold', 'bw', 'vintage', 'dramatic', 'cinematic'] as const;
+export const KINE_AI_FILTERS = ['vivid', 'warm', 'cold', 'bw', 'vintage', 'dramatic', 'cinematic', 'teal', 'neon'] as const;
 export const KINE_AI_TRANSITIONS = ['fade', 'flash', 'dissolve', 'dip', 'wipe', 'slide', 'circle', 'zoom', 'blur', 'pixel', 'glitch'] as const;
 export const KINE_AI_CARD_TEXT_MAX = 60;
 export const KINE_AI_FOCUS = ['center', 'top', 'bottom', 'left', 'right'] as const;
@@ -71,6 +71,10 @@ export const KINE_AI_SCENE_KINDS = ['ring', 'arrow', 'emoji', 'burst', 'lines'] 
 export const KINE_AI_EMOJI = ['😂', '💀', '🔥', '😱', '👀', '😎', '🤯', '💯', '❤️', '👑', '🤡', '😭'] as const;
 export const KINE_AI_SCENE_MAX = 3;
 export const KINE_AI_DRAW_MAX = 160;
+/** Údery přesně na okamžik (Clipper 0.38.0). */
+export const KINE_AI_HIT_KINDS = ['punch', 'flash', 'shake', 'rgb', 'slam'] as const;
+export const KINE_AI_HITS_MAX = 8;
+type KineHitKind = (typeof KINE_AI_HIT_KINDS)[number];
 export type KineSceneFx = { kind: (typeof KINE_AI_SCENE_KINDS)[number]; x: number; y: number; size: number; at: number; dur: number; emoji?: string; text?: string };
 /** Efekty střihu - AI je navrhne, appka je vyrobí v počítači (ffmpeg). Všechno volitelné. */
 export type KineCutFx = {
@@ -88,6 +92,14 @@ export type KineCutFx = {
   freeze?: { at: number; dur: number; draw?: string };
   /** Černá obrazovka s nápisem před střihem (Clipper 0.33.0). */
   card?: { text: string; dur: number };
+  /** Clipper 0.38.0: údery, rampa rychlosti, pohybové rozmazání, pruhy, tep v rytmu, výřez detailu, velký titulek. */
+  hits?: { at: number; kind: KineHitKind }[];
+  ramp?: { at: number; slow: number };
+  blur?: boolean;
+  bars?: boolean;
+  pulse?: boolean;
+  detail?: { x: number; y: number; w: number; at: number; dur: number };
+  textStyle?: 'impact';
 };
 
 const fxNum = (v: unknown, fallback: number) => (Number.isFinite(Number(v)) && v !== null && v !== '' && typeof v !== 'boolean' ? Number(v) : fallback);
@@ -135,6 +147,7 @@ export function sanitizeKineCutFx(raw: unknown): KineCutFx {
   if (r.shake === true) out.shake = true;
   const text = typeof r.text === 'string' ? r.text.replace(/[\u0000-\u001f{}\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, KINE_AI_TEXT_MAX) : '';
   if (text) out.text = text;
+  if (text && r.textStyle === 'impact') out.textStyle = 'impact';
   if ((KINE_AI_SFX as readonly string[]).includes(String(r.sfx))) {
     out.sfx = r.sfx as KineCutFx['sfx'];
     const at = fxNum(r.sfxAt, 0);
@@ -164,6 +177,37 @@ export function sanitizeKineCutFx(raw: unknown): KineCutFx {
       if (draw) freeze.draw = draw;
       out.freeze = freeze;
     }
+  }
+  if (Array.isArray(r.hits)) {
+    const hits: NonNullable<KineCutFx['hits']> = [];
+    for (const item of r.hits.slice(0, 24)) {
+      const h = (item && typeof item === 'object' ? item : { at: item, kind: 'punch' }) as Record<string, unknown>;
+      const at = fxNum(h.at, -1);
+      if (at < 0 || at > 600) continue;
+      const kind = (KINE_AI_HIT_KINDS as readonly string[]).includes(String(h.kind)) ? (h.kind as KineHitKind) : 'punch';
+      if (hits.some((x) => x.kind === kind && Math.abs(x.at - at) < 0.12)) continue;
+      hits.push({ at: fx2(at), kind });
+      if (hits.length >= KINE_AI_HITS_MAX) break;
+    }
+    if (hits.length > 0) out.hits = hits.sort((a, b) => a.at - b.at);
+  }
+  // Rampa mění čas uvnitř střihu - se zastaveným snímkem ani s pevnou rychlostí se neskládá.
+  if (r.ramp && typeof r.ramp === 'object' && !out.freeze) {
+    const x = r.ramp as Record<string, unknown>;
+    const at = fxNum(x.at, -1);
+    if (at >= 0 && at <= 600) {
+      out.ramp = { at: fx2(at), slow: fx2(Math.max(0.3, Math.min(0.8, fxNum(x.slow, 0.45)))) };
+      delete out.speed;
+    }
+  }
+  if (r.blur === true) out.blur = true;
+  if (r.bars === true) out.bars = true;
+  if (r.pulse === true) out.pulse = true;
+  if (r.detail && typeof r.detail === 'object') {
+    const d = r.detail as Record<string, unknown>;
+    const at = fxNum(d.at, -1);
+    const lim = (v: unknown, f: number, lo: number, hi: number) => fx2(Math.max(lo, Math.min(hi, fxNum(v, f))));
+    if (at >= 0 && at <= 600) out.detail = { x: lim(d.x, 0.85, 0, 1), y: lim(d.y, 0.12, 0, 1), w: lim(d.w, 0.25, 0.1, 0.6), at: fx2(at), dur: lim(d.dur, 1.2, 0.4, 4) };
   }
   return out;
 }
@@ -196,15 +240,28 @@ export const KINE_AI_FX_PROMPT = [
   '"text": a short on-screen title for the start of the cut (max 40 characters, in the same language as the title) - only for key moments, not on every cut;',
   '"sfx": a sound effect - "whoosh" (fast transition), "boom" (big impact, kill, explosion, drop), "hit" (punch, hit, headshot), "ding" (success, achievement), "riser" (tension that ends exactly at "sfxAt", e.g. right before the best moment), "glitch", "shutter" (photo moment, freeze), "pop" (something appears), "bass" (deep drop), "buzzer" (fail, mistake), "scratch" (record scratch - sudden stop, freeze, awkward moment) - with "sfxAt": seconds from the start of the cut (default 0);',
   '"scene": up to 3 visual effects drawn over the picture: [{"kind": "ring" (circle around something) | "arrow" (arrow pointing at something; x,y = its tip) | "emoji" (with "emoji": one of 😂 💀 🔥 😱 👀 😎 🤯 💯 ❤️ 👑 🤡 😭) | "burst" (comic explosion with a short "text", max 12 characters, e.g. "BOOM!") | "lines" (speed lines around the whole picture), "x": 0-1, "y": 0-1 (where the thing is on screen, from the left and from the top - only if you saw it in the frames or the video; otherwise use "emoji", "burst" or "lines" near the middle), "size": 0.08-0.4 (width as a part of the picture), "at": seconds from the start of the cut, "dur": seconds}];',
-  '"freeze": {"at": seconds from the start of the cut, "dur": 0.8-2, "draw": what to draw on the frozen picture in a few words (optional, e.g. "a huge crown on the player")} - the picture stops for a moment, great for the funniest or most epic instant (at most 1-2 per video).',
+  '"freeze": {"at": seconds from the start of the cut, "dur": 0.8-2, "draw": what to draw on the frozen picture in a few words (optional, e.g. "a huge crown on the player")} - the picture stops for a moment, great for the funniest or most epic instant (at most 1-2 per video);',
+  '"hits": [{"at": seconds from the start of the cut, "kind": "punch" (quick zoom bump) | "flash" (white flash) | "shake" | "rgb" (colour split) | "slam" (all of it - only for the biggest moments)}] - an accent exactly on a kill, shot, explosion or punchline;',
+  '"ramp": {"at": seconds from the start of the cut, "slow": 0.3-0.8} - a speed ramp: the picture rushes to that instant, slows down on it and speeds up again (do not combine with "speed" or "freeze"); "blur": true adds motion blur to fast pictures; "bars": true adds cinema bars; "pulse": true makes the picture bump softly on every music beat (only with music);',
+  '"detail": {"x": 0-1, "y": 0-1, "w": 0.1-0.6, "at": seconds, "dur": 0.6-2} - an enlarged crop of a small thing on screen (a name in the kill feed, who is talking, a score) over the blurred picture; x,y = its centre - only if you saw it in the frames;',
+  '"textStyle": "impact" - big red slanted caption at the bottom instead of the title at the top, for a funny spoken line.',
 ].join(' ');
 
-export const KINE_AI_STYLES = ['auto', 'pro', 'tiktok', 'cinematic', 'meme', 'calm'] as const;
+/** Co AI chybí a špatně slyšené titulky (Clipper 0.38.0; stejný text je v appce). */
+export const KINE_AI_EXTRAS_PROMPT =
+  'You may add "needs" to the JSON: things you are missing that the creator could give you, at most 3, only when they would clearly improve THIS video or the brief asks for them: [{"kind": "music" | "image" | "video", "what": short description in the language of the title of what exactly to look for (e.g. a reaction picture of a shocked face), "why": max 12 words, "cut": number of the cut it belongs to (1-based), "at": seconds from the start of that cut, "dur": 0.5-3, "draw": for an image, an English prompt an image generator could use}]. The plan must work without them. You may also add "subs": corrections of subtitle lines inside your cuts that speech recognition clearly got wrong: [{"clip": number, "t": start time of the line in the clip, "text": the corrected line in the spoken language, or "" to hide a line that is nonsense}]. Correct a line only when the context makes the right words clear; hide it when they cannot be understood; leave good lines alone.';
+
+/** Styl "montáž": herní edit na hudbu (stejný text je v appce). */
+export const KINE_AI_MONTAGE_PROMPT =
+  'Style: gaming MONTAGE - a hype edit cut to music, like the best human-made frag movies. This style overrides the general advice to use few effects. Structure: a short calm intro (one or two longer cuts, "bars": true, slow "push" zoom), a build-up where the cuts get shorter, the best kill exactly on the drop, then fast action, and one last strong moment as the ending. Cut only to moments where something happens: 0.5-3 seconds per cut, no walking, no menus, no scoreboard. Every cut with a kill or impact gets "hits" at that exact time - "punch" for a normal kill, "slam" for the best ones and the drop, "flash" for sniper shots; use "ramp" on the best 3-5 kills; "blur": true on fast cuts; "pulse": true in the intense part of the music; transitions "blur", "zoom" or "flash" between places, plain cuts inside one fight. Keep one look for the whole video: "teal" (default) or "neon". Almost no text: at most one short title with "textStyle": "impact". No emoji, no bursts, no arrows. Sounds only where the music leaves room: "whoosh" on a fast transition, "bass" on the drop.';
+
+export const KINE_AI_STYLES = ['auto', 'pro', 'montage', 'tiktok', 'cinematic', 'meme', 'calm'] as const;
 export type KineAiStyle = (typeof KINE_AI_STYLES)[number];
 /** Styly sestřihu (předvolby v appce) - co přesně se AI řekne. Stejné texty jsou v appce. */
 export const KINE_AI_STYLE_PROMPTS: Record<KineAiStyle, string> = {
   auto: '',
   pro: 'Style: make it look like a professional edit - a strong hook, tight cuts without dead air, punch-in zooms on reactions, slow motion on the best moment, flash transitions with "whoosh" or "boom" sounds on big moments, one consistent vivid or cinematic filter, short titles for key moments and a ring or arrow on the important thing.',
+  montage: KINE_AI_MONTAGE_PROMPT,
   tiktok: 'Style: fast vertical-video pace - very short cuts (2-6 s), start with the most surprising moment, speed up anything slow, flash transitions, punch-in zooms, "whoosh" and "pop" sounds, emoji reactions and short punchy titles.',
   cinematic: 'Style: cinematic - longer calm cuts, "dissolve" transitions between scenes and a "dip" to black before the final part, fade transitions, the cinematic filter, slow push-in zooms and slow motion on the highlight, a "riser" before it and a deep "bass" on it; no meme titles, no emoji.',
   meme: 'Style: meme edit - build up to the funny moment, then punch-in zoom with shake on the reaction, a freeze with a drawing and a "scratch" sound, "buzzer" on fails, emoji (💀 😂 🤡) and bursts, funny short titles; exaggerate the comedy.',
@@ -215,7 +272,10 @@ export function kineAiStyleOf(value: unknown): KineAiStyle {
 }
 
 export type KineAiCut = { clip: string; start: number; end: number; note: string } & KineCutFx;
-export type KineAiPlan = { title: string; description: string; hashtags: string[]; cuts: KineAiCut[] };
+/** Co AI k zadání chybí (číslo střihu od 1) a oprava špatně slyšeného titulku - appka je ještě jednou zkontroluje proti svým řádkům. */
+export type KineAiNeed = { kind: 'music' | 'image' | 'video'; what: string; why: string; cut: number; at: number; dur: number; draw?: string };
+export type KineAiSubFix = { clip: string; t: number; text: string };
+export type KineAiPlan = { title: string; description: string; hashtags: string[]; cuts: KineAiCut[]; needs?: KineAiNeed[]; subs?: KineAiSubFix[] };
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const str = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ' ').trim().slice(0, max) : '');
@@ -306,10 +366,11 @@ export function kineAiPrompt(req: KineAiRequest): { system: string; parts: KineA
     'Then list the candidate moments in "moments" (at most 12, best first): for each one the clip number and three times in seconds - "setup" (where the lead-up starts, at the beginning of a sentence), "event" (the kill, fail, joke or surprise itself) and "reaction" (when the reaction to it ENDS) - and a "score" 1-10 for how much a stranger who was not there would enjoy it. Only then build "cuts" out of the best moments: a cut normally runs from the setup to the end of the reaction.',
     'You are making ONE video out of all the clips, not editing each clip separately: decide what the whole video is (its opening hook, its build-up, its peak and its ending), then give every cut a role in it. The clips are listed in the order they were recorded; clips recorded shortly after each other can show the SAME moment twice (the transcript repeats) - use such a moment only once, unless the creator asks for a replay.',
     KINE_AI_FX_PROMPT,
+    KINE_AI_EXTRAS_PROMPT,
     // 0166+: stříhat jako člověk (efekt jen s důvodem, ne text a emoji na každém střihu) a zadání hráče jako hlavní vstup.
     'Edit like a skilled human editor, not like a template. Every effect needs a reason in the footage; when in doubt, leave it out - a clean cut is a good cut. Do NOT treat each clip as its own short: no caption or title per clip. Use on-screen text at most once or twice in the whole video, and emoji or stickers only when the creator asks for them or the style is meme. Use a sound effect only on an event you can point to in the transcript or the frames, and at most about one per 12 seconds of video. Put it on the event itself - the impact, the fall, the miss, the moment something appears - never on the laugh or shout that follows it: a reaction starts up to a second AFTER what caused it, and a sound on the reaction feels late. If you cannot tell when the event itself happens, use no sound there. A video without any picture effect is as wrong as an overloaded one: in every 20-30 seconds of the edit give the single strongest moment one picture effect that fits it (a punch-in zoom on what matters, slow motion, a short freeze, a shake on an impact), unless the brief or the style says otherwise.',
     'If the creator gives a brief, it is the most important input: it overrides the style preset and your own taste. Do everything it asks that the available effects allow, the way it describes; if it says not to use something (text, emoji, sound effects, zooms, music...), do not use it anywhere. If something it asks is impossible with the available effects, do the closest thing.',
-    `Answer with ONE JSON object and nothing else: {"story": string (2-4 sentences: what happens in the clips), "moments": [{"clip": number, "setup": number, "event": number, "reaction": number, "score": number}], "title": string, "description": string, "hashtags": string[], "cuts": [{"clip": number, "start": number, "end": number, "note": string, optional effects: "speed", "zoom", "focus", "push", "filter", "transition", "card", "shake", "text"}]}. "clip" is the clip number from the headings. Write title, description (1-2 sentences), hashtags (3-6, no # sign), each note (a few words on why this moment) and on-screen texts in ${language}.`,
+    `Answer with ONE JSON object and nothing else: {"story": string (2-4 sentences: what happens in the clips), "moments": [{"clip": number, "setup": number, "event": number, "reaction": number, "score": number}], "title": string, "description": string, "hashtags": string[], "cuts": [{"clip": number, "start": number, "end": number, "note": string, optional effects: "speed", "zoom", "focus", "push", "filter", "transition", "card", "shake", "text", "textStyle", "sfx", "sfxAt", "scene", "freeze", "hits", "ramp", "blur", "bars", "pulse", "detail"}], optional "needs", optional "subs"}. "clip" is the clip number from the headings. Write title, description (1-2 sentences), hashtags (3-6, no # sign), each note (a few words on why this moment) and on-screen texts in ${language}.`,
   ].join('\n');
   const parts: KineAiPart[] = [];
   // Zadání hráče jako první věc, kterou AI čte (a na konci znovu) - dřív bylo až za všemi klipy a AI ho brala jen jako doplněk.
@@ -663,6 +724,36 @@ export function kineAiAnswer(provider: KineAiProvider, json: unknown): { text: s
   return { text, inputTokens: n(j.usage?.prompt_tokens), outputTokens: n(j.usage?.completion_tokens) };
 }
 
+/** "Tohle mi chybí" z odpovědi AI: nejvýš 3, jen známé druhy; `place` = kam se střihy přečíslovaly. */
+export function sanitizeKineNeeds(value: unknown, place: ReadonlyMap<number, number>): KineAiNeed[] {
+  const out: KineAiNeed[] = [];
+  for (const raw of Array.isArray(value) ? value.slice(0, 12) : []) {
+    const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    if (r.kind !== 'music' && r.kind !== 'image' && r.kind !== 'video') continue;
+    const what = str(r.what, 160);
+    const cut = r.kind === 'music' ? 1 : place.get(Math.round(fxNum(r.cut, 1)));
+    if (!cut || (!what && r.kind !== 'music') || (r.kind === 'music' && out.some((x) => x.kind === 'music'))) continue;
+    const draw = r.kind === 'image' ? str(r.draw, KINE_AI_DRAW_MAX) : '';
+    out.push({ kind: r.kind, what, why: str(r.why, 120), cut, at: fx2(Math.max(0, Math.min(600, fxNum(r.at, 0)))), dur: fx2(Math.max(0.3, Math.min(6, fxNum(r.dur, 1.2)))), ...(draw ? { draw } : {}) });
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+/** Opravy titulků: jen u řádků řeči, které v zadání opravdu jsou (klip a začátek na 0,4 s). */
+export function sanitizeKineSubFixes(value: unknown, req: Pick<KineAiRequest, 'clips'>): KineAiSubFix[] {
+  const out: KineAiSubFix[] = [];
+  for (const raw of Array.isArray(value) ? value.slice(0, 200) : []) {
+    const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    const clip = req.clips[Number(r.clip) - 1] ?? req.clips.find((c) => c.id === r.clip);
+    const t = fxNum(r.t, -1);
+    if (!clip || t < 0 || typeof r.text !== 'string') continue;
+    if (!clip.lines.some((l) => !['sound', 'scene', 'audio'].includes(l.who) && Math.abs(l.t0 - t) <= 0.4)) continue;
+    out.push({ clip: clip.id, t: fx2(t), text: str(r.text, 300) });
+  }
+  return out;
+}
+
 /**
  * Odpověď AI -> plán střihů. I odpověď se bere jako cizí data: z textu se vytáhne první objekt
  * JSON (modely občas přidají omáčku nebo ```), číslo klipu se převede na jeho id, časy se
@@ -681,7 +772,9 @@ export function parseKinePlan(text: string, req: KineAiRequest): KineAiPlan | nu
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.cuts)) return null;
   const cuts: KineAiCut[] = [];
   const used = new Map<string, [number, number][]>();
-  for (const c of raw.cuts) {
+  /** Číslo střihu v odpovědi -> číslo ve výsledku (neplatné střihy vypadnou). */
+  const place = new Map<number, number>();
+  for (const [n, c] of (raw.cuts as any[]).entries()) {
     if (cuts.length >= KINE_AI_MAX_CUTS) break;
     if (!c || typeof c !== 'object') continue;
     const index = typeof c.clip === 'number' ? c.clip : typeof c.clip === 'string' && /^\d{1,3}$/.test(c.clip.trim()) ? Number(c.clip) : NaN;
@@ -697,13 +790,16 @@ export function parseKinePlan(text: string, req: KineAiRequest): KineAiPlan | nu
     taken.push([start, end]);
     used.set(clip.id, taken);
     cuts.push({ clip: clip.id, start, end, note: str(c.note, 160), ...sanitizeKineCutFx(c) });
+    place.set(n + 1, cuts.length);
   }
   if (cuts.length === 0) return null;
   const hashtags = (Array.isArray(raw.hashtags) ? raw.hashtags : [])
     .map((h: unknown) => str(h, 40).replace(/^#+/, '').replace(/\s+/g, ''))
     .filter((h: string) => /^[\p{L}\p{N}_]{2,40}$/u.test(h))
     .slice(0, 8);
-  return { title: str(raw.title, 150), description: str(raw.description, 500), hashtags, cuts };
+  const needs = sanitizeKineNeeds(raw.needs, place);
+  const subs = sanitizeKineSubFixes(raw.subs, req);
+  return { title: str(raw.title, 150), description: str(raw.description, 500), hashtags, cuts, ...(needs.length > 0 ? { needs } : {}), ...(subs.length > 0 ? { subs } : {}) };
 }
 
 // ---- kdo smí a kolikrát --------------------------------------------------------------------------

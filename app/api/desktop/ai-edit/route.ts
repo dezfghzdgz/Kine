@@ -94,7 +94,8 @@ export async function POST(req: NextRequest) {
       const judged = await callKineAiChain(state.chains.plan, kineAiJudgePrompt(request, [planA, planB]), { thinking: 'low', deadline, accept });
       inputTokens += judged.inputTokens;
       outputTokens += judged.outputTokens;
-      plan = judged.ok ? judged.value : planA;
+      // Rozhodčí neřeší, co chybí a co je v titulcích špatně - opravy titulků (nezávisí na střizích) zůstanou z prvního plánu.
+      plan = judged.ok ? { subs: planA.subs ?? planB.subs, ...judged.value } : planA;
     } else plan = planA ?? planB;
     if (!a.ok && planB) usedProvider = second.provider;
   } else {
@@ -121,7 +122,7 @@ export async function POST(req: NextRequest) {
       outputTokens += fixed.outputTokens;
       const after = fixed.ok ? kineAiProblemScore(kineAiPlanProblems(request, fixed.value)) : Infinity;
       if (fixed.ok && (after < kineAiProblemScore(problems) || (reviewer && after === kineAiProblemScore(problems)))) {
-        plan = { ...fixed.value, title: fixed.value.title || plan.title, description: fixed.value.description || plan.description, hashtags: fixed.value.hashtags.length > 0 ? fixed.value.hashtags : plan.hashtags };
+        plan = { subs: plan.subs, needs: fixed.value.cuts.length === plan.cuts.length ? plan.needs : plan.needs?.filter((n) => n.kind === 'music'), ...fixed.value, title: fixed.value.title || plan.title, description: fixed.value.description || plan.description, hashtags: fixed.value.hashtags.length > 0 ? fixed.value.hashtags : plan.hashtags };
       }
     }
   }

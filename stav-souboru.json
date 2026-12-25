@@ -1,5 +1,5 @@
 {
-  "dodavka": "kine-0180-2026-12-24",
+  "dodavka": "kine-0181-2026-12-25",
   "soubory": {
     ".env.example": "a5d394ead9dc1bb5",
     ".github/workflows/zaloha-databaze.yml": "46b820e956696a19",
@@ -51,7 +51,7 @@
     "app/api/creator/subscribe-checkout/route.ts": "c10f5ce5b61b3821",
     "app/api/desktop/ai-consent/route.ts": "ed824aa8292864c4",
     "app/api/desktop/ai-draw/route.ts": "3e24926644bcc7c5",
-    "app/api/desktop/ai-edit/route.ts": "e6d4ab3a3dfb7823",
+    "app/api/desktop/ai-edit/route.ts": "51d4867a5054c4d3",
     "app/api/desktop/ai-sample/route.ts": "3d88137472e7131d",
     "app/api/desktop/ai-watch/route.ts": "b3549d39e09e712a",
     "app/api/desktop/config/route.ts": "157985e8377883e0",
@@ -410,7 +410,7 @@
     "lib/i18n/uk.ts": "bf3fa623c493b9ea",
     "lib/imageUpload.ts": "2a2a2a0b74128459",
     "lib/installApp.ts": "86346deccaddd6fb",
-    "lib/kineAi.ts": "52ae354751c67552",
+    "lib/kineAi.ts": "d0b2f8639545d11a",
     "lib/kineAiServer.ts": "ec0c3fdeb56145bf",
     "lib/legal.ts": "55f64609399880ad",
     "lib/likeMilestones.ts": "6e12c1d2a80dc14e",
@@ -711,7 +711,7 @@
     "tests/homeBanner.test.mjs": "215eb01defe87918",
     "tests/homePosts.test.mjs": "7290cface3b9b8dc",
     "tests/installApp.test.mjs": "4a3dc9023a9053fb",
-    "tests/kineAi.test.mjs": "1b29ad14a9950768",
+    "tests/kineAi.test.mjs": "831c73ab5646b4ff",
     "tests/legal.test.mjs": "6c9abb3d3862b0ae",
     "tests/liveAndScheduling.test.mjs": "3b8df064d0edef78",
     "tests/liveBudget.test.mjs": "e555948c26e4991d",
