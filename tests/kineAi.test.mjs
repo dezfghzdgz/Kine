@@ -428,6 +428,18 @@ test('0181: údery, rampa, výřez, montáž, co chybí a opravy titulků', () =
   assert.deepEqual(plan.subs, [{ clip: 'a', t: 2.1, text: 'Správně slyšená věta' }]);
 });
 
+test('0182: střih do řeči - AI smí označit nedůležitou řeč a kontrola to respektuje', () => {
+  const req = K.sanitizeKineAiRequest({ language: 'cs', targetSeconds: 10, clips: [{ id: 'a', title: 'x', durationSeconds: 20, lines: [{ t0: 8, t1: 13, who: 'Hráč', text: 'rozdělaná věta' }], frames: [] }] });
+  const plan = (extra) => K.parseKinePlan(JSON.stringify({ title: 't', cuts: [{ clip: 1, start: 0, end: 10, ...extra }] }), req);
+  assert.equal(plan({ loose: true }).cuts[0].loose, true);
+  assert.equal(plan({ loose: 'ano' }).cuts[0].loose, undefined);
+  assert.ok(K.kineAiPlanProblems(req, plan({})).some((p) => /middle of the line/.test(p.text)));
+  assert.deepEqual(K.kineAiPlanProblems(req, plan({ loose: true })), []);
+  const system = K.kineAiPrompt(req).system;
+  assert.match(system, /let the person FINISH/);
+  assert.match(system, /tools of the MONTAGE style/);
+});
+
 // ---- 0159: efekty, styl, co se v klipu děje, správce bez limitů ------------------------------------
 
 test('efekty: z odpovědi AI jen známé hodnoty v mezích, stejná pravidla jako appka', () => {

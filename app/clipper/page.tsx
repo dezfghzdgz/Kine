@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLanguage } from '@/lib/i18n';
+import { editorText } from '@/lib/editor/text';
 import { detectDownloadOs, isInDesktopApp } from '@/lib/desktopRelease';
 
 /**
@@ -35,7 +36,8 @@ const FPS = [
 ] as const;
 
 export default function ClipperPage() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const te = editorText(lang);
   const [saved, setSaved] = useState(0);
   const [pressed, setPressed] = useState(false);
   const [showToast, setShowToast] = useState(false);
@@ -160,6 +162,14 @@ export default function ClipperPage() {
             ))}
           </dl>
           <p className="clp-note">{t('clpFpsNote')}</p>
+        </div>
+      </section>
+
+      <section className="clp-block clp-split">
+        <h2>{te('clpTitle')}</h2>
+        <div>
+          <p className="clp-lead">{te('clpText')}</p>
+          <Link href="/editor" className="reaction-btn active clp-cta">{te('clpOpen')}</Link>
         </div>
       </section>
 

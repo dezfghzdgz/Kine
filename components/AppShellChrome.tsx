@@ -28,7 +28,10 @@ export default function AppShellChrome({ children }: { children: React.ReactNode
     return () => document.removeEventListener('touchstart', nic);
   }, []);
 
-  if (isEmbed || isChatPopout) return <>{children}</>;
+  // Střihač v telefonu potřebuje celou obrazovku a vlastní lišty.
+  const isEditor = pathname === '/editor';
+
+  if (isEmbed || isChatPopout || isEditor) return <>{children}</>;
 
   return (
     // app-shell-watch: na stránce videa je levé menu úzká lišta ikon (globals.css, 0146) - přehrávač dostane šířku.

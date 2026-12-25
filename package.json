@@ -12,6 +12,7 @@
     "@tensorflow/tfjs": "4.22.0",
     "hls.js": "^1.6.13",
     "jpeg-js": "0.4.4",
+    "mediabunny": "1.66.8",
     "next": "16.4.6",
     "nsfwjs": "4.3.0",
     "react": "^19.3.1",

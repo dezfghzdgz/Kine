@@ -36,6 +36,7 @@ export default function manifest(): MetadataRoute.Manifest {
       { name: 'Sparks', url: '/sparks', icons: [{ src: '/icons/kine-192.png', sizes: '192x192', type: 'image/png' }] },
       { name: 'Live', url: '/live', icons: [{ src: '/icons/kine-192.png', sizes: '192x192', type: 'image/png' }] },
       { name: 'Explore', url: '/explore', icons: [{ src: '/icons/kine-192.png', sizes: '192x192', type: 'image/png' }] },
+      { name: 'Editor', url: '/editor', icons: [{ src: '/icons/kine-192.png', sizes: '192x192', type: 'image/png' }] },
       { name: 'Upload', url: '/upload', icons: [{ src: '/icons/kine-192.png', sizes: '192x192', type: 'image/png' }] },
     ],
   };

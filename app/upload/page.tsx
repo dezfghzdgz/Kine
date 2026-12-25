@@ -8,6 +8,7 @@ import FieldHint from '@/components/FieldHint';
 import SegmentEditor from '@/components/SegmentEditor';
 import { rowsToSegments, type SegmentProblem, type SegmentRow } from '@/lib/videoSegments';
 import { useLanguage, DATE_LOCALES } from '@/lib/i18n';
+import { takeOver } from '@/lib/editor/handoff';
 import { CATEGORY_KEYS } from '@/lib/categories';
 import { GAMING_CATEGORY, gameBySlug, gameFromHashtags, gameFromText, isGameSlug, withGameTag } from '@/lib/games';
 import GameSelect from '@/components/GameSelect';
@@ -195,6 +196,13 @@ export default function UploadPage() {
       setTitle(f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 150));
     }
   }
+
+  // Hotové video z Kine Editoru (/editor) - rovnou vybrané.
+  useEffect(() => {
+    const made = takeOver();
+    if (made) pickVideo(made);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Vlastní náhled: typ a velikost hned (ne až po nahrání videa), jiný poměr stran jen s potvrzením. */
   function pickThumbnail(f: File | null) {
